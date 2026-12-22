@@ -1,0 +1,1728 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Туман над Гаванню: настільна гра українською з рейтингом ELO, суперниками різної сили та колекційними картами.">
+<meta name="theme-color" content="#08121b">
+<title>Туман над Гаванню</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=Unbounded:wght@500;700&subset=cyrillic&display=swap">
+<style>
+/* Layout: status strip on top, square sea chart left, captains / hand / shop / chart notes / log right. Fog banks over a dark chart. */
+:root{
+  --abyss:#08121b; --deep:#0f1d2a; --sea:#16293a; --line:#2a4155;
+  --ink:#e7eef2; --mute:#93a6b3; --fog:#a9b8c2;
+  --lamp:#f2b84b; --reef:#e0674f; --coin:#e8c872; --ok:#62b99d;
+  --p0:#f2b84b; --p1:#6fb7e0; --p2:#c892e6; --p3:#8fd18a;
+  --f-display:'Unbounded','Montserrat',system-ui,sans-serif;
+  --f-body:'Golos Text',system-ui,-apple-system,'Segoe UI',sans-serif;
+  color-scheme:dark;
+}
+html,body{background:var(--abyss);}
+body{
+  color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-block:22px 40px;
+  background:radial-gradient(1100px 520px at 15% -8%,#17314a 0%,transparent 62%),var(--abyss);
+}
+*{box-sizing:border-box}
+button,select{font:inherit;color:inherit}
+.wrap{max-width:1120px;margin:0 auto}
+header{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:flex-end;justify-content:space-between;margin-bottom:16px}
+h1{font-family:var(--f-display);font-weight:700;font-size:clamp(21px,4.6vw,34px);line-height:1.1;margin:0;letter-spacing:-.01em;text-wrap:balance}
+.sub{color:var(--mute);margin:8px 0 0;max-width:48ch}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctl label{color:var(--mute);font-size:13px}
+select{background:var(--deep);border:1px solid var(--line);border-radius:6px;padding:7px 10px}
+.btn{background:var(--deep);border:1px solid var(--line);border-radius:6px;padding:8px 14px;cursor:pointer;transition:border-color .15s,background .15s}
+.btn:hover:not(:disabled){border-color:var(--lamp)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.primary{background:var(--lamp);border-color:var(--lamp);color:#1a1204;font-weight:600}
+.btn.primary:hover:not(:disabled){background:#f7c765}
+:focus-visible{outline:2px solid var(--lamp);outline-offset:2px}
+
+.status{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;background:var(--deep);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:16px;min-height:56px}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--lamp);flex:none;box-shadow:0 0 12px -1px currentColor;color:var(--lamp)}
+#msg{margin:0;flex:1 1 260px;min-width:0}
+#note{display:block;color:var(--lamp);font-size:13px;min-height:0}
+.acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pips{display:flex;gap:5px;align-items:center;margin-right:4px;flex-wrap:wrap}
+.pips i{width:12px;height:12px;border-radius:50%;border:2px solid var(--lamp);display:block}
+.pips span{font-size:12px;color:var(--mute);margin-right:4px}
+
+.game{display:grid;grid-template-columns:minmax(0,640px) minmax(0,1fr);gap:24px;align-items:start}
+@media (max-width:900px){.game{grid-template-columns:minmax(0,1fr)}}
+
+/* stage */
+.stage{position:relative;width:100%;aspect-ratio:1;border:1px solid var(--line);border-radius:12px;overflow:hidden;
+  background:
+   repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,transparent 1px 22px),
+   radial-gradient(circle at 50% 50%,#1b3550 0%,#0e2030 62%,#091620 100%)}
+.frame{position:absolute;left:calc(100%/7);top:calc(100%/7);width:calc(500%/7);height:calc(500%/7);border:1px dashed rgba(169,184,194,.22);pointer-events:none}
+.compass{position:absolute;left:0;top:0;width:calc(100%/7);height:calc(100%/7);color:var(--mute);padding:1.6%}
+.compass svg{width:100%;height:100%}
+.dock{position:absolute;left:calc(var(--x)*100%/7 + .6%);top:calc(var(--y)*100%/7 + .6%);width:calc(var(--w)*100%/7 - 1.2%);height:calc(var(--h)*100%/7 - 1.2%);
+  border-radius:6px;border:1px solid color-mix(in srgb,var(--pc) 45%,transparent);
+  background:repeating-linear-gradient(90deg,rgba(255,255,255,.05) 0 2px,transparent 2px 30px),#15222e;
+  display:flex;align-items:center;padding:0 1.4%;transition:box-shadow .3s}
+.dock.v{flex-direction:column;align-items:center;padding:1.4% 0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.05) 0 2px,transparent 2px 30px),#15222e}
+.dock.on{box-shadow:0 0 0 1px var(--pc),0 0 20px -4px var(--pc)}
+.dock .lbl{font-size:clamp(9px,1.7vw,12px);color:var(--pc);font-weight:600;letter-spacing:.04em;text-transform:uppercase;max-width:100%;overflow:hidden;white-space:nowrap}
+.dock.v .lbl{writing-mode:vertical-rl;transform:rotate(180deg);max-height:100%}
+.slot{position:absolute;left:calc((var(--x) + .25)*100%/7);top:calc((var(--y) + .25)*100%/7);width:calc(50%/7);height:calc(50%/7);border:1px dashed rgba(169,184,194,.25);border-radius:50%}
+
+.tile{position:absolute;left:calc(var(--x)*100%/7);top:calc(var(--y)*100%/7);width:calc(100%/7);height:calc(100%/7);perspective:520px;z-index:1;
+  transition:left .6s cubic-bezier(.5,0,.2,1),top .6s cubic-bezier(.5,0,.2,1)}
+.flip{position:absolute;inset:4%;transform-style:preserve-3d;transition:transform .65s cubic-bezier(.3,.7,.2,1)}
+.tile.open .flip{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;border-radius:6px;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.09)}
+.front{
+  background:
+   radial-gradient(70% 55% at 28% 30%,rgba(255,255,255,.42),transparent 70%),
+   radial-gradient(60% 65% at 78% 72%,rgba(255,255,255,.28),transparent 72%),
+   linear-gradient(150deg,#9db0bc,#70859a);
+  background-size:170% 170%,170% 170%,auto;animation:drift 15s ease-in-out infinite alternate;animation-delay:var(--dl,0s)}
+@keyframes drift{from{background-position:0% 0%,100% 100%,0 0}to{background-position:100% 100%,0% 0%,0 0}}
+.back{transform:rotateY(180deg);display:grid;place-items:center}
+.back .ic{width:62%;height:62%}
+.t-clear{background:linear-gradient(160deg,#1d4862,#143349);color:#6fa6c4}
+.t-reef{background:linear-gradient(160deg,#3d2b2d,#231a1f);color:var(--reef)}
+.t-current{background:linear-gradient(160deg,#185569,#0f3a4c);color:#7fd0dc}
+.t-treasure{background:linear-gradient(160deg,#3b3420,#251f12);color:var(--coin)}
+.t-whirl{background:linear-gradient(160deg,#2b2a5a,#181738);color:#a9a4ff}
+.t-shoal{background:linear-gradient(160deg,#4a4630,#2a2719);color:#d6c98a}
+.t-port{background:linear-gradient(160deg,#1f4a3d,#122c25);color:#7fd8b6}
+.t-harbor{background:linear-gradient(160deg,#3d3b36,#23221f);color:var(--lamp);box-shadow:inset 0 0 0 1px rgba(242,184,75,.55)}
+.tile.taken .back .ic{opacity:.3}
+.co{position:absolute;left:11%;top:8%;font-size:clamp(7px,1.25vw,9px);color:rgba(8,18,27,.55);letter-spacing:.05em;z-index:2;pointer-events:none;font-weight:600}
+.tile.open .co{color:rgba(231,238,242,.4)}
+.peek{position:absolute;right:10%;top:10%;width:32%;aspect-ratio:1;border-radius:50%;background:rgba(8,18,27,.86);display:grid;place-items:center;z-index:2;padding:15%;box-shadow:0 0 0 1px rgba(255,255,255,.2)}
+.peek .ic{width:100%;height:100%}
+.peek[hidden]{display:none}
+.ic{display:block;width:100%;height:100%}
+.c-clear{color:#6fa6c4}.c-reef{color:var(--reef)}.c-current{color:#7fd0dc}.c-treasure{color:var(--coin)}.c-whirl{color:#a9a4ff}.c-shoal{color:#d6c98a}.c-port{color:#7fd8b6}
+.tile.target{cursor:pointer}
+.tile.target::after,.tile.pulse::after{content:"";position:absolute;inset:4%;border-radius:6px;border:2px solid var(--lamp);pointer-events:none;z-index:3;animation:pulse 1.2s ease-in-out infinite}
+.tile.pulse::after{animation-iteration-count:1;animation-duration:1.4s;border-color:#fff}
+.tile.target.danger::after{border-color:var(--reef)}
+.tile.chosen::after{content:"";position:absolute;inset:4%;border-radius:6px;border:2px solid #fff;z-index:3;pointer-events:none}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.95)}}
+
+.ship{position:absolute;left:calc((var(--x) + .14)*100%/7);top:calc((var(--y) + .14)*100%/7);width:calc(72%/7);height:calc(72%/7);color:var(--pc);z-index:5;
+  transition:left .5s cubic-bezier(.5,0,.2,1),top .5s cubic-bezier(.5,0,.2,1),opacity .6s .35s,transform .6s .35s;filter:drop-shadow(0 3px 3px rgba(0,0,0,.55))}
+.ship.gold{filter:drop-shadow(0 0 5px #ffd36a) drop-shadow(0 3px 3px rgba(0,0,0,.55))}
+.ship svg{width:100%;height:100%;display:block;animation:bob 3.4s ease-in-out infinite;animation-delay:var(--dl,0s)}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-4%) rotate(2deg)}}
+.ship.sunk{opacity:0;transform:scale(.55) rotate(28deg);pointer-events:none}
+.ship.home{opacity:0;transform:scale(1.6);pointer-events:none}
+.ship.mine{cursor:pointer}
+.ship.mine::before{content:"";position:absolute;inset:-8%;border-radius:50%;border:1px solid color-mix(in srgb,var(--pc) 55%,transparent)}
+.ship.sel::before,.ship.target::before{content:"";position:absolute;inset:-10%;border-radius:50%;border:2px solid var(--lamp);animation:pulse 1.2s ease-in-out infinite}
+.ship.target{cursor:pointer}
+
+.pop{position:absolute;left:calc((var(--x) + .5)*100%/7);top:calc(var(--y)*100%/7);transform:translate(-50%,0);z-index:9;pointer-events:none;
+  font-family:var(--f-display);font-weight:700;font-size:clamp(9px,1.9vw,13px);padding:3px 8px;border-radius:5px;white-space:nowrap;background:#0b1620;color:var(--ink);border:1px solid var(--line);animation:floatup 1.4s ease-out forwards}
+.pop.bad{color:var(--reef);border-color:var(--reef)}
+.pop.good{color:var(--ok);border-color:var(--ok)}
+.pop.gold{color:var(--coin);border-color:var(--coin)}
+@keyframes floatup{0%{opacity:0;transform:translate(-50%,10px)}15%{opacity:1}100%{opacity:0;transform:translate(-50%,-26px)}}
+.cf{position:absolute;left:50%;top:50%;width:7px;height:7px;border-radius:2px;z-index:12;background:var(--c);pointer-events:none;animation:burst 1.6s ease-out forwards}
+@keyframes burst{0%{transform:translate(0,0) rotate(0);opacity:1}100%{transform:translate(var(--dx),var(--dy)) rotate(420deg);opacity:0}}
+
+/* side */
+.side{display:grid;gap:18px;min-width:0}
+.panel{background:var(--deep);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.panel[hidden]{display:none}
+.panel h2{font-family:var(--f-display);font-weight:500;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:0 0 10px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.panel h2 em{font-style:normal;color:var(--coin);letter-spacing:0;text-transform:none;font-family:var(--f-body);font-weight:600;font-size:13px}
+.players{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.pl{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:8px 10px;border-radius:8px;border:1px solid transparent;color:var(--pc)}
+.pl.on{border-color:var(--pc);background:color-mix(in srgb,var(--pc) 8%,transparent)}
+.pl.out{opacity:.45}
+.pico{width:28px;height:28px;grid-row:span 2}
+.pn{display:flex;gap:8px;align-items:baseline;color:var(--ink);min-width:0}
+.pn b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pn span{font-size:12px;color:var(--pc);white-space:nowrap}
+.pm{display:flex;gap:3px;justify-content:flex-end}
+.mini{width:16px;height:16px;color:var(--pc)}
+.mini.x{opacity:.25}
+.mini.ok{color:var(--ok)}
+.pv{grid-column:2 / 4;font-size:12.5px;color:var(--mute);display:flex;gap:12px;flex-wrap:wrap}
+.pv b{color:var(--ink);font-weight:600}
+.hand{display:flex;gap:10px;flex-wrap:wrap}
+.card{flex:1 1 130px;min-width:0;max-width:220px;text-align:left;background:linear-gradient(180deg,#14283a,#0f1f2e);border:1px solid var(--line);border-radius:8px;padding:10px 11px;cursor:pointer;color:var(--ink)}
+.card:hover:not(:disabled){border-color:var(--cc)}
+.card svg{width:28px;height:28px;color:var(--cc);display:block}
+.card .n{font-family:var(--f-display);font-size:12px;font-weight:500;margin:7px 0 3px}
+.card .d{font-size:12px;color:var(--mute);line-height:1.35}
+.card[aria-pressed="true"]{border-color:var(--cc);box-shadow:0 0 0 1px var(--cc)}
+.card:disabled{opacity:.5;cursor:default}
+.card.drop{border-style:dashed}
+.empty{color:var(--mute);font-size:13px;margin:0}
+.shop{display:grid;gap:8px}
+.si{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:2px 10px;align-items:center;text-align:left;background:#0c1823;border:1px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer;color:var(--ink)}
+.si:hover:not(:disabled){border-color:var(--coin)}
+.si:disabled{opacity:.45;cursor:default}
+.si svg{width:28px;height:28px;color:var(--coin);grid-row:span 2}
+.si b{font-weight:600;font-size:14px}
+.si small{color:var(--mute);font-size:12px;line-height:1.3;grid-column:2}
+.si .pr{grid-row:span 2;font-family:var(--f-display);font-size:13px;color:var(--coin);white-space:nowrap}
+.lots{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(66px,1fr));gap:10px 6px}
+.lots li{display:grid;justify-items:center;gap:2px;text-align:center;font-size:11.5px;color:var(--mute)}
+.lots .ic{width:28px;height:28px}
+.lots b{font-family:var(--f-display);font-size:17px;color:var(--ink);font-weight:500}
+.hint{font-size:12px;color:var(--mute);margin:10px 0 0}
+.log{list-style:none;margin:0;padding:0;display:grid;gap:5px;font-size:13px}
+.log li{opacity:.95;line-height:1.35}
+.log li:nth-child(n+4){opacity:.7}
+.log li:nth-child(n+7){opacity:.45}
+.profile{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;justify-content:space-between;background:var(--deep);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:16px}
+.pgrp{display:flex;gap:6px 26px;flex-wrap:wrap}
+.pstat{display:grid;gap:1px}
+.pstat span{font-size:12px;color:var(--mute)}
+.pstat b{font-family:var(--f-display);font-size:18px;font-weight:500;font-variant-numeric:tabular-nums}
+.pstat b.dub{color:var(--coin)}
+.pbtn{display:flex;gap:8px;flex-wrap:wrap}
+.tabs{display:flex;gap:8px;margin:0 0 14px;flex-wrap:wrap}
+.tab{background:var(--deep);border:1px solid var(--line);border-radius:6px;padding:7px 14px;cursor:pointer}
+.tab[aria-pressed="true"]{border-color:var(--lamp);color:var(--lamp)}
+.sheet.wide{max-width:700px}
+.room.lock{opacity:.5}
+.room .btn{flex:none}
+.room small+small{margin-top:2px}
+.prem{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:8px;margin-bottom:8px}
+.prem svg{width:32px;height:32px;grid-row:span 2}
+.prem b{font-weight:600}
+.prem small{color:var(--mute);grid-column:2}
+.prem .btn{grid-row:span 2}
+.ship.anch::after{content:"";position:absolute;inset:-6%;border-radius:50%;border:2px dashed #b9c4cc}
+.foot{margin-top:28px;padding-top:16px;border-top:1px solid var(--line);color:var(--mute);font-size:13px;display:flex;flex-wrap:wrap;gap:6px 20px;justify-content:space-between}
+
+.overlay{position:fixed;inset:0;z-index:50;background:rgba(5,10,16,.78);display:flex;align-items:center;justify-content:center;
+  padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.overlay[hidden]{display:none}
+.sheet{background:var(--deep);border:1px solid var(--line);border-radius:12px;max-width:620px;width:100%;max-height:100%;overflow:auto;padding:22px}
+.sheet h2{font-family:var(--f-display);font-size:20px;margin:0 0 12px;text-wrap:balance}
+.sheet h3{font-family:var(--f-display);font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--lamp);margin:18px 0 6px;font-weight:500}
+.sheet p,.sheet li{color:#cbd8df;margin:0 0 6px}
+.sheet ul{padding-left:18px;margin:0}
+.sheet .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.res{display:grid;gap:4px;margin:6px 0 0}
+.notice{background:rgba(242,184,75,.08);border:1px solid rgba(242,184,75,.35);border-radius:8px;padding:10px 12px;font-size:13.5px;margin:0 0 14px;color:var(--ink)!important}
+.formrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0 6px}
+.formrow label{color:var(--mute);font-size:13px}
+.room{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 12px;border:1px solid var(--line);border-radius:8px;margin-bottom:8px}
+.room>div{min-width:0}
+.room b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.room small{display:block;color:var(--mute)}
+.seat{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.seat i{width:12px;height:12px;border-radius:50%;flex:none}
+.seat .free{color:var(--mute)}
+.err{color:var(--reef);font-size:13px;margin:8px 0 0}
+
+@media (max-width:560px){
+  .pl{grid-template-columns:24px minmax(0,1fr) auto}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation:none!important;transition-duration:.01ms!important}
+}
+</style>
+
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-clear" viewBox="0 0 64 64"><path d="M6 20c5-6 9 6 13 0s9 6 13 0 9 6 13 0 9 6 13 0M6 34c5-6 9 6 13 0s9 6 13 0 9 6 13 0 9 6 13 0M6 48c5-6 9 6 13 0s9 6 13 0 9 6 13 0 9 6 13 0" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-reef" viewBox="0 0 64 64"><path d="M8 50l10-26 8 14 8-24 10 26 6-10 6 20z" fill="currentColor"/><path d="M6 55h52" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></symbol>
+    <symbol id="i-current" viewBox="0 0 64 64"><path d="M32 7l17 21H38v28H26V28H15z" fill="currentColor"/></symbol>
+    <symbol id="i-treasure" viewBox="0 0 64 64"><path d="M10 30h44v22a2 2 0 0 1-2 2H12a2 2 0 0 1-2-2z" fill="currentColor" opacity=".85"/><path d="M10 30c0-15 44-15 44 0z" fill="currentColor"/><rect x="28" y="30" width="8" height="11" rx="1.5" fill="#0b1620"/></symbol>
+    <symbol id="i-whirl" viewBox="0 0 64 64"><path d="M32 32a3 3 0 0 1 6 0 7 7 0 0 1-14 0 11 11 0 0 1 22 0 15 15 0 0 1-30 0 19 19 0 0 1 38 0" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-shoal" viewBox="0 0 64 64"><path d="M5 48c7-15 14-15 20 0 6-11 12-11 18 0 4-7 9-7 16 0z" fill="currentColor"/><path d="M6 54h52" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="20" cy="22" r="2.4" fill="currentColor"/><circle cx="34" cy="16" r="2.4" fill="currentColor"/><circle cx="46" cy="25" r="2.4" fill="currentColor"/></symbol>
+    <symbol id="i-port" viewBox="0 0 64 64"><circle cx="32" cy="11" r="4.5" fill="none" stroke="currentColor" stroke-width="3.2"/><path d="M32 16v38M22 26h20M11 38c2 11 12 16 21 16s19-5 21-16M8 35l3 5 6-3M56 35l-3 5-6-3" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-harbor" viewBox="0 0 64 64"><path d="M26 54l3-30h6l3 30z" fill="currentColor"/><rect x="27" y="16" width="10" height="8" fill="currentColor" opacity=".8"/><path d="M25 16l7-9 7 9z" fill="currentColor"/><path d="M6 22l15-3M6 12l15 3M58 22l-15-3M58 12l-15 3" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><path d="M8 58h48" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></symbol>
+    <symbol id="i-beacon" viewBox="0 0 64 64"><circle cx="32" cy="32" r="8" fill="currentColor"/><path d="M32 8v8M32 48v8M8 32h8M48 32h8M15 15l6 6M43 43l6 6M49 15l-6 6M21 43l-6 6" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></symbol>
+    <symbol id="i-storm" viewBox="0 0 64 64"><path d="M18 40a10 10 0 0 1 2-20 14 14 0 0 1 26 4 8 8 0 0 1 0 16z" fill="currentColor"/><path d="M34 36l-7 12h7l-4 12 13-17h-8l5-7z" fill="#0b1620"/></symbol>
+    <symbol id="i-pirate" viewBox="0 0 64 64"><path d="M15 6v54" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M19 9h34l-9 11 9 11H19z" fill="currentColor"/><circle cx="33" cy="20" r="3.5" fill="#0b1620"/></symbol>
+    <symbol id="i-sail" viewBox="0 0 64 64"><path d="M30 8v38L10 42zM34 14v32h20z" fill="currentColor"/><path d="M8 50h48l-8 9H16z" fill="currentColor" opacity=".8"/></symbol>
+    <symbol id="i-board" viewBox="0 0 64 64"><path d="M12 12l40 40M52 12L12 52" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><circle cx="32" cy="32" r="7" fill="currentColor"/><circle cx="32" cy="32" r="3" fill="#0b1620"/></symbol>
+    <symbol id="i-rescue" viewBox="0 0 64 64"><circle cx="32" cy="32" r="19" fill="none" stroke="currentColor" stroke-width="10" stroke-dasharray="15 15"/><circle cx="32" cy="32" r="19" fill="none" stroke="currentColor" stroke-width="3" opacity=".5"/></symbol>
+    <symbol id="i-wind" viewBox="0 0 64 64"><path d="M6 24h34a7 7 0 1 0-7-7M6 38h44a7 7 0 1 1-7 7M6 31h20" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 64 64"><path d="M32 6l20 8v16c0 14-9 24-20 28C21 54 12 44 12 30V14z" fill="currentColor"/><path d="M32 18v30" stroke="#0b1620" stroke-width="3" stroke-linecap="round"/></symbol>
+    <symbol id="i-scope" viewBox="0 0 64 64"><path d="M8 26l34-10 4 14L12 40z" fill="currentColor"/><path d="M46 20l10-3 3 11-10 3z" fill="currentColor" opacity=".8"/><path d="M22 38l-6 18M22 38l8 18" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-fire" viewBox="0 0 64 64"><path d="M32 10v14M32 40v14M10 32h14M40 32h14M16 16l10 10M38 38l10 10M48 16L38 26M26 38L16 48" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><circle cx="32" cy="32" r="4" fill="currentColor"/></symbol>
+    <symbol id="i-deck" viewBox="0 0 64 64"><rect x="14" y="12" width="30" height="42" rx="4" fill="currentColor" opacity=".45"/><rect x="22" y="8" width="30" height="42" rx="4" fill="currentColor"/><circle cx="37" cy="29" r="6" fill="#0b1620"/></symbol>
+    <symbol id="i-map" viewBox="0 0 64 64"><path d="M10 12h40a4 4 0 0 1 4 4v32a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4V16a4 4 0 0 1 4-4z" fill="currentColor" opacity=".85"/><path d="M22 24l20 16M42 24L22 40" stroke="#0b1620" stroke-width="5" stroke-linecap="round"/></symbol>
+    <symbol id="i-compass" viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="none" stroke="currentColor" stroke-width="4"/><path d="M32 12l7 20-7 20-7-20z" fill="currentColor"/><circle cx="32" cy="32" r="3" fill="#0b1620"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 64 64"><path d="M20 28v-7a12 12 0 0 1 24 0v7" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><rect x="13" y="28" width="38" height="28" rx="5" fill="currentColor"/><circle cx="32" cy="41" r="4" fill="#0b1620"/></symbol>
+    <symbol id="i-fog" viewBox="0 0 64 64"><path d="M16 42a10 10 0 0 1 2-20 14 14 0 0 1 27 3 8 8 0 0 1 3 17z" fill="currentColor"/><path d="M12 52h40M18 58h30" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-tele" viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="none" stroke="currentColor" stroke-width="3.4" stroke-dasharray="7 5"/><circle cx="32" cy="32" r="12" fill="none" stroke="currentColor" stroke-width="3.4"/><circle cx="32" cy="32" r="4" fill="currentColor"/></symbol>
+    <symbol id="i-kraken" viewBox="0 0 64 64"><path d="M14 30a18 18 0 0 1 36 0z" fill="currentColor"/><circle cx="26" cy="24" r="2.6" fill="#0b1620"/><circle cx="38" cy="24" r="2.6" fill="#0b1620"/><path d="M16 32c-2 10-8 10-8 18M26 32c0 10-5 12-5 22M38 32c0 10 5 12 5 22M48 32c2 10 8 10 8 18" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></symbol>
+    <symbol id="i-ship" viewBox="0 0 40 40"><g stroke="#06101a" stroke-width="1.3" stroke-linejoin="round" fill="currentColor"><path d="M19 3h2v24h-2z"/><path d="M21.5 5L35 23H21.5z"/><path d="M18.5 9L6 23h12.5z" opacity=".78"/><path d="M3.5 25h33l-6 9.5h-21z"/></g></symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Туман над Гаванню</h1>
+      <p class="sub">Доведіть два кораблі до маяка в центрі мапи. Під туманом ховаються рифи, течії, віри та скарби.</p>
+    </div>
+    <div class="ctl">
+      <label for="opp">Суперників</label>
+      <select id="opp"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select>
+      <label for="diff">Складність</label>
+      <select id="diff"><option value="easy">Легка</option><option value="medium" selected>Середня</option><option value="hard">Складна</option></select>
+      <button class="btn primary" id="new" type="button">Нова гра</button>
+      <button class="btn" id="online" type="button">Онлайн</button>
+      <button class="btn" id="rules" type="button">Правила</button>
+    </div>
+  </header>
+
+  <section class="profile" id="prof" aria-label="Профіль капітана">
+    <div class="pgrp">
+      <div class="pstat"><span>Рейтинг ELO</span><b id="pElo"></b></div>
+      <div class="pstat"><span>Дублони</span><b class="dub" id="pDub"></b></div>
+      <div class="pstat"><span>Перемоги</span><b id="pWins"></b></div>
+    </div>
+    <div class="pbtn"><button class="btn primary" id="ladBtn" type="button">Рейтингові бої</button><button class="btn" id="cardBtn" type="button">Крамниця карт</button></div>
+  </section>
+
+  <section class="status" aria-live="polite">
+    <span class="dot" id="dot"></span>
+    <p id="msg"></p>
+    <div class="acts">
+      <span class="pips" id="pips"></span>
+      <button class="btn" id="cancel" type="button" hidden>Скасувати</button>
+      <button class="btn" id="endt" type="button" hidden>Завершити хід</button>
+      <button class="btn" id="hostai" type="button" hidden>Передати хід комп'ютеру</button>
+    </div>
+  </section>
+
+  <main class="game">
+    <div class="stage" id="stage"></div>
+    <aside class="side">
+      <section class="panel"><h2>Капітани</h2><ul class="players" id="players"></ul></section>
+      <section class="panel" id="handPanel"><h2>Ваші карти</h2><div class="hand" id="hand"></div></section>
+      <section class="panel" id="shopPanel"><h2>Лавка <em id="coins"></em></h2><div class="shop" id="shop"></div></section>
+      <section class="panel"><h2>Під туманом лишилось</h2><ul class="lots" id="lots"></ul><p class="hint" id="lotsHint"></p></section>
+      <section class="panel"><h2>Судновий журнал</h2><ol class="log" id="log"></ol></section>
+    </aside>
+  </main>
+
+  <footer class="foot">
+    <span>Туман над Гаванню. Настільна гра для 1–4 капітанів.</span>
+    <span>Партія триває 15–25 хвилин.</span>
+  </footer>
+</div>
+
+<div class="overlay" id="rulesBox" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
+    <h2 id="rulesTitle">Правила</h2>
+    <p>Перемагає капітан, який першим заведе 2 свої кораблі до Гавані в центрі мапи.</p>
+    <h3>Хід</h3>
+    <ul>
+      <li>У свій хід ви маєте 2 дії. Їх можна повторювати.</li>
+      <li>Плисти: корабель іде на сусідню плитку по горизонталі або вертикалі. Корабель із доку виходить на будь-яку плитку вашого краю мапи.</li>
+      <li>Закрита плитка відкривається, і спрацьовує її ефект. Два кораблі не стоять на одній плитці.</li>
+      <li>Зіграти карту теж вважається дією. Покупки в лавці дій не забирають.</li>
+      <li>Наприкінці ходу ви берете 1 карту. У руці не більше 4, зайву скиньте.</li>
+    </ul>
+    <h3>Плитки</h3>
+    <ul>
+      <li>Чиста вода: нічого не відбувається.</li>
+      <li>Риф: корабель тоне. Відкритий риф лишається небезпечним.</li>
+      <li>Течія: корабель одразу пливе ще на 1 плитку за стрілкою. Якщо там корабель або край мапи, він лишається.</li>
+      <li>Скарб: +1 монета, плитка стає чистою водою.</li>
+      <li>Вир: затягує корабель назад у ваш док.</li>
+      <li>Мілина: корабель сідає на мілину, і ви втрачаєте одну дію цього ходу.</li>
+      <li>Порт: ви берете карту з колоди.</li>
+      <li>Гавань: корабель причалює й вважається доставленим.</li>
+    </ul>
+    <h3>Карти</h3>
+    <ul>
+      <li>Маяк: таємно подивіться під будь-яку закриту плитку. Інші бачать, яку саме, але не бачать, що під нею.</li>
+      <li>Шторм: поміняйте місцями дві закриті плитки. Обмін видно всім, а знання про плитку їде разом із нею.</li>
+      <li>Пірати: відсуньте чужий корабель на 1 плитку назад, до його краю мапи. Якщо корабель уже на краю, власник втрачає 1 монету.</li>
+      <li>Вітрило: ви отримуєте ще одну дію.</li>
+      <li>Абордаж: заберіть 1 монету в суперника.</li>
+      <li>Рятівне коло: поверніть один потонулий корабель у док.</li>
+    </ul>
+    <h3>Лавка</h3>
+    <p>Монети можна витратити у свій хід. Карта з колоди (1), підзорна труба (2), попутний вітер (3), щит (3), золоті вітрила (2) і салют (1). Щит один раз рятує корабель від рифу й повертає його в док.</p>
+    <h3>Рейтинг і дублони</h3>
+    <p>Кожен суперник має свій ELO. Перемога над ним підвищує ваш рейтинг і відкриває сильнішого суперника. Битися можна з будь-яким із тих, кого ви вже відкрили. За перемоги (над ботом чи людиною) ви отримуєте дублони. На них у крамниці купують особливі карти: Карта скарбів, Компас, Якір, Густий туман, Телепорт і Кракен. Куплені карти потрапляють у вашу колоду й трапляються вам у партіях.</p>
+    <h3>Складність</h3>
+    <p>Легка: комп'ютер часто помиляється й рідко грає карти. Середня: розумно ризикує. Складна: рахує шанси, купує щити й карти та вправно користується картами.</p>
+    <h3>Кінець гри</h3>
+    <ul>
+      <li>Капітан, якому бракує кораблів для двох доставок, вибуває.</li>
+      <li>Якщо лишився один капітан, він перемагає. Якщо вибули всі, виграє той, у кого більше монет.</li>
+    </ul>
+    <h3>Онлайн</h3>
+    <p>Створіть кімнату на 2–4 місця, друзі відкриють цю сторінку й увійдуть. Ходіть по черзі. Вільні місця на старті займуть комп'ютерні капітани.</p>
+    <div class="row"><button class="btn primary" type="button" data-close="rulesBox">Зрозуміло</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="endBox" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="endTitle">
+    <h2 id="endTitle"></h2>
+    <p id="endText"></p>
+    <div class="res" id="endRes"></div>
+    <div class="row"><button class="btn primary" type="button" id="again">Грати знову</button><button class="btn" type="button" data-close="endBox">Подивитися мапу</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="onlineBox" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="onTitle">
+    <h2 id="onTitle">Онлайн з друзями</h2>
+    <div id="onBody"></div>
+    <div class="row"><button class="btn" type="button" id="onClose">Закрити</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="ladBox" hidden>
+  <div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="ladTitle">
+    <h2 id="ladTitle">Рейтингові бої</h2>
+    <div class="tabs"><button class="tab" type="button" data-tab="lad">Суперники</button><button class="tab" type="button" data-tab="shop">Крамниця карт</button></div>
+    <div id="ladBody"></div>
+    <div class="row"><button class="btn" type="button" id="ladClose">Закрити</button></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var $=function(s){return document.querySelector(s)};
+  var TYPES=['clear','reef','current','treasure','whirl','shoal','port'];
+  var TOTAL={clear:6,reef:4,current:4,treasure:4,whirl:2,shoal:2,port:2};
+  var LABEL={clear:'Чиста вода',reef:'Риф',current:'Течія',treasure:'Скарб',harbor:'Гавань',whirl:'Вир',shoal:'Мілина',port:'Порт'};
+  var DIRS={N:[-1,0],E:[0,1],S:[1,0],W:[0,-1]};
+  var ROT={N:0,E:90,S:180,W:270};
+  var SIDE_ORDER={2:['B','T'],3:['B','L','T'],4:['B','L','T','R']};
+  var COLORS=['var(--p0)','var(--p1)','var(--p2)','var(--p3)'];
+  var AINAMES=['Брум','Сайра','Йорі'];
+  var DIFFL={easy:'легка',medium:'середня',hard:'складна'};
+  var CARDS={
+    beacon:{n:'Маяк',d:'Таємно загляньте під будь-яку закриту плитку.',cc:'var(--lamp)',i:'i-beacon',cnt:6},
+    storm:{n:'Шторм',d:'Поміняйте місцями дві закриті плитки.',cc:'#7fb2e8',i:'i-storm',cnt:5},
+    pirate:{n:'Пірати',d:'Відсуньте чужий корабель на плитку назад.',cc:'var(--reef)',i:'i-pirate',cnt:5},
+    sail:{n:'Вітрило',d:'Отримайте ще одну дію.',cc:'#9fe0c4',i:'i-sail',cnt:4},
+    board:{n:'Абордаж',d:'Заберіть 1 монету в суперника.',cc:'var(--coin)',i:'i-board',cnt:4},
+    rescue:{n:'Рятівне коло',d:'Поверніть потонулий корабель у док.',cc:'#ff9f8a',i:'i-rescue',cnt:4},
+    map:{n:'Карта скарбів',d:'Отримайте 2 монети.',cc:'var(--coin)',i:'i-map',prem:1,price:15},
+    compass:{n:'Компас',d:'Побачите всі закриті плитки навколо вашого корабля.',cc:'#9fd0ff',i:'i-compass',prem:1,price:25},
+    anchor:{n:'Якір',d:'Чужий корабель не рухається до кінця його ходу.',cc:'#b9c4cc',i:'i-lock',prem:1,price:30},
+    fog:{n:'Густий туман',d:'Знову сховайте відкриту плитку без корабля.',cc:'#cfd8de',i:'i-fog',prem:1,price:20},
+    tele:{n:'Телепорт',d:'Перенесіть свій корабель на відкриту плитку.',cc:'#d7a6ff',i:'i-tele',prem:1,price:50},
+    kraken:{n:'Кракен',d:'Потопіть чужий корабель на мапі.',cc:'#ff7a6b',i:'i-kraken',prem:1,price:70}
+  };
+  var PREMS=['map','compass','anchor','fog','tele','kraken'];
+  var SHIPK=['pirate','board','compass','anchor','kraken','tele'];
+  var DIFFELO={easy:900,medium:1350,hard:2000};
+  var BOTS=[
+    {id:'b1',n:'Юнга Пашко',elo:800,d:'Боїться туману й часто ризикує навмання.'},
+    {id:'b2',n:'Рибалка Остап',elo:950,d:'Пливе обережно, але карти грає рідко.'},
+    {id:'b3',n:'Штурман Лада',elo:1100,d:'Знає, де небезпечно, і возить із собою карту скарбів.'},
+    {id:'b4',n:'Капітан Брум',elo:1250,d:'Рахує шанси й купує карти в лавці.'},
+    {id:'b5',n:'Контрабандистка Сайра',elo:1400,d:'Користується компасом і забирає чужі монети.'},
+    {id:'b6',n:'Корсар Йорі',elo:1550,d:'Ставить якір на ваші найкращі кораблі.'},
+    {id:'b7',n:'Адмірал Мирон',elo:1700,d:'Купує щити й майже не помиляється.'},
+    {id:'b8',n:'Привид Гавані',elo:1850,d:'Тримає в колоді Кракена.'},
+    {id:'b9',n:'Володар Маяка',elo:2000,d:'Майстер туману. Дуже рідко схибить.'}
+  ];
+  var PROFKEY='fog-harbor-profile-v1';
+  var SHOP={
+    card:{n:'Карта з колоди',d:'Витягніть випадкову карту.',cost:1,i:'i-deck'},
+    scope:{n:'Підзорна труба',d:'Подивіться під закриту плитку, без витрати дії.',cost:2,i:'i-scope'},
+    wind:{n:'Попутний вітер',d:'Ще 2 дії цього ходу.',cost:3,i:'i-wind'},
+    shield:{n:'Щит',d:'Наступний корабель, що наскочить на риф, повернеться в док.',cost:3,i:'i-shield'},
+    gold:{n:'Золоті вітрила',d:'Ваші кораблі сяють. Просто гарно.',cost:2,i:'i-sail'},
+    salute:{n:'Салют',d:'Феєрверк над мапою.',cost:1,i:'i-fire'}
+  };
+  var G=null,ME=0,NET=null,GAMEID=0,PROF=loadLocal(),LT='lad',PROFW=Promise.resolve();
+  var DBH=null,URH=null,MYUID=null,NETREADY,CANWRITE=true;
+  var PN={};
+  var OL={open:false,docs:[],unsub:null,msg:'',err:'',slow:false};
+  var stage=$('#stage');
+
+  function rand(n){return Math.floor(Math.random()*n)}
+  function shuffle(a){for(var i=a.length-1;i>0;i--){var j=rand(i+1);var t=a[i];a[i]=a[j];a[j]=t}return a}
+  function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+  function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function cur(){return G.players[G.turn]}
+  function inb(r,c){return r>=0&&r<5&&c>=0&&c<5}
+  function dist(r,c){return Math.abs(r-2)+Math.abs(c-2)}
+  function cell(r,c){return 'ABCDE'.charAt(c)+(r+1)}
+  function homeTiles(side){var a=[];for(var k=0;k<5;k++){a.push(side==='B'?[4,k]:side==='T'?[0,k]:side==='L'?[k,0]:[k,4])}return a}
+  function backVec(side){return side==='B'?[1,0]:side==='T'?[-1,0]:side==='L'?[0,-1]:[0,1]}
+  function dockXY(side,i){if(side==='B')return[2+i,6];if(side==='T')return[2+i,0];if(side==='L')return[0,2+i];return[6,2+i]}
+  function pname(p){return p.uid?(PN[p.uid]||('Гравець '+(p.id+1))):p.name}
+  function sname(p){return pname(p).replace('Капітан ','').slice(0,9)}
+  function tag(p){return '\u27e6p'+p.id+'\u27e7'}
+  function fmt(s){return s.replace(/\u27e6p(\d)\u27e7/g,function(m,i){var p=G.players[+i];return p?'<b style="color:'+p.color+'">'+esc(pname(p))+'</b>':''})}
+  function lowerLabel(t){return LABEL[t].toLowerCase()}
+  function shipAt(r,c){
+    for(var i=0;i<G.players.length;i++){var ss=G.players[i].ships;for(var j=0;j<ss.length;j++){var s=ss[j];if(s.state==='board'&&s.r===r&&s.c===c)return s}}
+    return null;
+  }
+  function log(html){G.log.unshift(html);if(G.log.length>40)G.log.pop()}
+  function pushEv(e){e.i=++G.evn;G.ev.push(e);if(G.ev.length>10)G.ev.shift()}
+  function pop(r,c,text,kind){pushEv({k:'pop',r:r,c:c,t:text,cl:kind||''})}
+  function pulse(t){pushEv({k:'pulse',id:t.id})}
+  function popDom(r,c,text,kind){
+    var d=document.createElement('div');d.className='pop '+(kind||'');d.textContent=text;
+    d.style.setProperty('--x',c+1);d.style.setProperty('--y',r+1);stage.appendChild(d);
+    setTimeout(function(){d.remove()},1500);
+  }
+  function pulseDom(t){t.el.classList.add('pulse');setTimeout(function(){t.el.classList.remove('pulse')},1500)}
+  function fxDom(){
+    var cols=['#f2b84b','#6fb7e0','#c892e6','#8fd18a','#e0674f','#ffffff'];
+    for(var i=0;i<26;i++){
+      var d=document.createElement('span');d.className='cf';
+      var a=Math.random()*Math.PI*2,r=90+Math.random()*190;
+      d.style.setProperty('--dx',Math.round(Math.cos(a)*r)+'px');
+      d.style.setProperty('--dy',Math.round(Math.sin(a)*r)+'px');
+      d.style.setProperty('--c',cols[i%cols.length]);
+      stage.appendChild(d);
+      (function(x){setTimeout(function(){x.remove()},1700)})(d);
+    }
+  }
+  function playEvents(){
+    G.ev.forEach(function(e){
+      if(e.i<=G.seen)return;
+      if(e.k==='pop')popDom(e.r,e.c,e.t,e.cl);
+      else if(e.k==='fx')fxDom();
+      else if(e.k==='pulse'){
+        var t=G.tiles.filter(function(x){return String(x.id)===String(e.id)})[0];
+        if(t)pulseDom(t);
+      }
+    });
+    G.seen=G.evn;
+  }
+  function flash(msg){
+    var n=$('#note');if(n)n.textContent=msg;
+    clearTimeout(flash.t);flash.t=setTimeout(function(){var m=$('#note');if(m)m.textContent=''},2600);
+  }
+
+  /* ---------- state ---------- */
+  function initState(pl,opts){
+    opts=opts||{};var diff=opts.diff;
+    var n=pl.length,sides=SIDE_ORDER[n];
+    var S={n:n,diff:diff||'medium',kind:opts.kind||'casual',botElo:opts.botElo||DIFFELO[diff||'medium'],botId:opts.botId||null,players:[],tiles:[],deck:[],discard:[],revealed:{},turn:0,actions:2,log:[],over:false,result:null,ev:[],evn:0};
+    TYPES.forEach(function(k){S.revealed[k]=0});
+    pl.forEach(function(x,i){
+      S.players.push({id:i,name:x.name||'',uid:x.uid||null,ai:!!x.ai,side:sides[i],color:COLORS[i],coins:0,delivered:0,hand:[],out:false,beaconUsed:false,shield:false,gold:false,elo:x.ai?S.botElo:(x.elo||1000),extra:buildExtra(x,S.botElo),
+        ships:[0,1,2].map(function(){return {state:'dock',r:0,c:0,anch:false}})});
+    });
+    var types=[];
+    TYPES.forEach(function(k){for(var j=0;j<TOTAL[k];j++)types.push(k)});
+    shuffle(types);
+    var dirs=Object.keys(DIRS),idx=0,tid=0;
+    for(var r=0;r<5;r++)for(var c=0;c<5;c++){
+      var t;
+      if(r===2&&c===2){t={id:'h',type:'harbor',dir:null,open:true,taken:false,known:[],r:r,c:c}}
+      else{
+        var ty=types[idx++];
+        t={id:tid++,type:ty,dir:ty==='current'?dirs[rand(4)]:null,open:false,taken:false,known:[],r:r,c:c};
+      }
+      for(var q=0;q<n;q++)t.known.push(false);
+      S.tiles.push(t);
+    }
+    var cards=[];Object.keys(CARDS).forEach(function(k){if(CARDS[k].prem)return;for(var j=0;j<CARDS[k].cnt;j++)cards.push(k)});
+    S.deck=shuffle(cards);
+    S.players.forEach(function(p){for(var j=0;j<3;j++)p.hand.push(S.deck.pop())});
+    S.log=['Туман опустився. Першим ходить \u27e6p0\u27e7.'];
+    return S;
+  }
+  function serialize(){
+    return {n:G.n,diff:G.diff,kind:G.kind,botElo:G.botElo,botId:G.botId,
+      players:G.players.map(function(p){return {id:p.id,name:p.name,uid:p.uid,ai:p.ai,side:p.side,color:p.color,coins:p.coins,delivered:p.delivered,hand:p.hand,out:p.out,beaconUsed:p.beaconUsed,shield:p.shield,gold:p.gold,elo:p.elo,extra:p.extra,
+        ships:p.ships.map(function(s){return {state:s.state,r:s.r,c:s.c,anch:!!s.anch}})}}),
+      tiles:G.tiles.map(function(t){return {id:t.id,type:t.type,dir:t.dir||null,open:t.open,taken:t.taken,known:t.known,r:t.r,c:t.c}}),
+      deck:G.deck,discard:G.discard,revealed:G.revealed,turn:G.turn,actions:G.actions,log:G.log.slice(0,14),over:G.over,result:G.result,ev:G.ev.slice(-10),evn:G.evn};
+  }
+  function commit(){
+    if(!NET||!NET.ok||!G)return;
+    G.v++;
+    var payload={s:JSON.stringify(serialize()),v:G.v,t:Date.now(),status:G.over?'over':'play'};
+    var gid=NET.gid;
+    NET.pending=NET.pending.then(function(){
+      if(!NET||NET.gid!==gid)return;
+      return NET.ref.update(payload);
+    }).catch(function(){flash('Не вдалося зберегти хід. Перевірте з\u2019єднання.')});
+  }
+
+  /* ---------- build ---------- */
+  function iconFor(t){
+    if(t.type==='current'){return '<svg class="ic" style="transform:rotate('+ROT[t.dir||'N']+'deg)"><use href="#i-current"/></svg>'}
+    return '<svg class="ic"><use href="#i-'+(t.taken?'treasure':t.type)+'"/></svg>';
+  }
+  function makeTile(t){
+    var el=document.createElement('div');
+    el.className='tile';el.dataset.id=t.id;el.setAttribute('role','button');
+    el.style.setProperty('--dl',(-(t.id==='h'?0:t.id)*1.7)+'s');
+    var face=t.taken?'treasure':t.type;
+    el.innerHTML='<div class="flip"><div class="face front"></div><div class="face back t-'+face+'">'+iconFor(t)+'</div></div>'
+      +'<span class="co">'+cell(t.r,t.c)+'</span>'
+      +'<span class="peek c-'+t.type+'" hidden>'+iconFor(t)+'</span>';
+    t.el=el;
+    return el;
+  }
+  function makeShip(s,p){
+    var el=document.createElement('div');
+    el.className='ship';el.dataset.p=p.id;el.dataset.i=s.i;el.style.setProperty('--pc',p.color);
+    el.style.setProperty('--dl',(-(p.id*3+s.i)*0.9)+'s');
+    el.setAttribute('role','button');
+    el.innerHTML='<svg viewBox="0 0 40 40"><use href="#i-ship"/></svg>';
+    s.el=el;return el;
+  }
+  function mount(S,gid,v){
+    G={id:++GAMEID,gid:gid,v:v||0,n:S.n,diff:S.diff||'medium',kind:S.kind||'casual',botElo:S.botElo||DIFFELO[S.diff||'medium'],botId:S.botId||null,settled:false,summary:null,players:[],board:[],tiles:[],deck:S.deck,discard:S.discard,revealed:S.revealed,turn:S.turn,actions:S.actions,
+       mode:null,log:S.log,over:S.over,result:S.result||null,busy:false,ev:S.ev||[],evn:S.evn||0,seen:S.evn||0,endShown:false,aiBusy:false};
+    S.players.forEach(function(sp){
+      var p={};Object.keys(sp).forEach(function(k){p[k]=sp[k]});
+      p.ships=sp.ships.map(function(s,k){return {p:sp.id,i:k,state:s.state,r:s.r,c:s.c,anch:!!s.anch,el:null}});
+      G.players.push(p);
+    });
+    for(var r=0;r<5;r++)G.board.push([null,null,null,null,null]);
+    S.tiles.forEach(function(st){
+      var t={id:st.id,type:st.type,dir:st.dir,open:st.open,taken:st.taken,known:st.known.slice(),r:st.r,c:st.c,el:null};
+      G.tiles.push(t);G.board[t.r][t.c]=t;
+    });
+    stage.innerHTML='';
+    var fr=document.createElement('div');fr.className='frame';stage.appendChild(fr);
+    var cp=document.createElement('div');cp.className='compass';
+    cp.innerHTML='<svg viewBox="0 0 64 64"><circle cx="32" cy="34" r="20" fill="none" stroke="currentColor" opacity=".45"/><path d="M32 14l5 20-5 20-5-20z" fill="currentColor" opacity=".55"/><path d="M12 34l20-5 20 5-20 5z" fill="currentColor" opacity=".22"/><text x="32" y="10" text-anchor="middle" font-size="10" fill="currentColor" font-family="sans-serif">Пн</text></svg>';
+    stage.appendChild(cp);
+    G.players.forEach(function(p){
+      var v2=(p.side==='L'||p.side==='R');
+      var d=document.createElement('div');d.className='dock'+(v2?' v':'');d.style.setProperty('--pc',p.color);
+      var x=p.side==='R'?6:(v2?0:1),y=p.side==='B'?6:(v2?1:0);
+      d.style.setProperty('--x',x);d.style.setProperty('--y',y);
+      d.style.setProperty('--w',v2?1:5);d.style.setProperty('--h',v2?5:1);
+      d.innerHTML='<span class="lbl"></span>';
+      p.dockEl=d;stage.appendChild(d);
+      for(var k=0;k<3;k++){
+        var xy=dockXY(p.side,k);
+        var sl=document.createElement('div');sl.className='slot';sl.style.setProperty('--x',xy[0]);sl.style.setProperty('--y',xy[1]);stage.appendChild(sl);
+      }
+    });
+    G.tiles.forEach(function(t){stage.appendChild(makeTile(t))});
+    G.players.forEach(function(p){p.ships.forEach(function(s){stage.appendChild(makeShip(s,p))})});
+    $('#endBox').hidden=true;
+    render();
+    maybeStartAI();
+  }
+  function applyRemote(S,v){
+    G.v=v;G.turn=S.turn;G.actions=S.actions;G.deck=S.deck;G.discard=S.discard;G.revealed=S.revealed;G.log=S.log;G.over=S.over;G.result=S.result||null;G.ev=S.ev||[];G.evn=S.evn||0;G.diff=S.diff||G.diff;
+    S.players.forEach(function(sp,i){
+      var p=G.players[i];
+      ['name','uid','ai','coins','delivered','hand','out','beaconUsed','shield','gold','elo','extra'].forEach(function(k){p[k]=sp[k]});
+      sp.ships.forEach(function(ss,j){var s=p.ships[j];s.state=ss.state;s.r=ss.r;s.c=ss.c;s.anch=!!ss.anch});
+    });
+    S.tiles.forEach(function(st,i){
+      var t=G.tiles[i];t.type=st.type;t.dir=st.dir;t.open=st.open;t.taken=st.taken;t.known=st.known.slice();t.r=st.r;t.c=st.c;
+    });
+    G.tiles.forEach(function(t){G.board[t.r][t.c]=t});
+    G.mode=null;G.busy=false;
+    render();
+    maybeStartAI();
+  }
+  function newGame(){
+    leaveNet();
+    var nOpp=parseInt($('#opp').value,10)||1;
+    var pl=[{name:'Ви',ai:false,elo:PROF.elo,owned:PROF.owned}];
+    for(var i=0;i<nOpp;i++)pl.push({name:'Капітан '+AINAMES[i],ai:true});
+    ME=0;
+    mount(initState(pl,{diff:$('#diff').value,kind:'casual'}),null,0);
+  }
+
+  function startRanked(id){
+    var bi=-1;BOTS.forEach(function(b,i){if(b.id===id)bi=i});
+    if(bi<0||bi>PROF.unl)return;
+    var bt=BOTS[bi];
+    leaveNet();ME=0;
+    var pl=[{name:'Ви',ai:false,elo:PROF.elo,owned:PROF.owned},{name:bt.n,ai:true}];
+    $('#ladBox').hidden=true;$('#endBox').hidden=true;
+    mount(initState(pl,{kind:'ranked',botElo:bt.elo,botId:bt.id,diff:'medium'}),null,0);
+  }
+
+  /* ---------- rules engine ---------- */
+  function neighbors(r,c){
+    var a=[];Object.keys(DIRS).forEach(function(k){var d=DIRS[k];var nr=r+d[0],nc=c+d[1];if(inb(nr,nc))a.push([nr,nc])});return a;
+  }
+  function legalMoves(s){
+    var P=G.players[s.p];
+    if(s.state==='dock')return homeTiles(P.side).filter(function(rc){return !shipAt(rc[0],rc[1])});
+    if(s.state==='board'&&s.anch)return [];
+    if(s.state==='board')return neighbors(s.r,s.c).filter(function(rc){return !shipAt(rc[0],rc[1])});
+    return [];
+  }
+  function enterTile(s,r,c,depth){
+    depth=depth||0;
+    var P=G.players[s.p];
+    s.state='board';s.r=r;s.c=c;
+    var t=G.board[r][c];
+    if(t.type==='harbor'){
+      s.state='home';P.delivered++;
+      log(tag(P)+': корабель у Гавані, доставлено '+P.delivered+' з 2.');
+      pop(r,c,'Гавань!','good');return;
+    }
+    if(!t.open){
+      t.open=true;G.revealed[t.type]++;
+      log('Відкрито плитку '+cell(r,c)+': '+lowerLabel(t.type)+'.');
+    }
+    if(t.type==='reef'){
+      if(P.shield){
+        P.shield=false;s.state='dock';
+        log('Щит рятує корабель '+tag(P)+' від рифу '+cell(r,c)+'. Корабель повертається в док.');
+        pop(r,c,'Щит!','good');
+      }else{
+        s.state='sunk';
+        log(tag(P)+': корабель розбився об риф на '+cell(r,c)+'.');
+        pop(r,c,'Риф!','bad');
+      }
+    }else if(t.type==='whirl'){
+      s.state='dock';
+      log('Вир затягує корабель '+tag(P)+' назад у док.');
+      pop(r,c,'Вир!','bad');
+    }else if(t.type==='shoal'){
+      pop(r,c,'Мілина');
+      if(s.p===G.turn){
+        G.actions=Math.max(0,G.actions-1);
+        log(tag(P)+': корабель сів на мілину й втрачає дію.');
+      }else{
+        log('Корабель '+tag(P)+' сів на мілину.');
+      }
+    }else if(t.type==='port'){
+      pop(r,c,'Порт','good');
+      var cd=drawCard(P);
+      log(tag(P)+(cd?': корабель заходить у порт, береться карта.':': корабель заходить у порт, але колода порожня.'));
+    }else if(t.type==='treasure'){
+      P.coins++;t.type='clear';t.taken=true;
+      log(tag(P)+': знайдено монету.');
+      pop(r,c,'+1 монета','gold');
+    }else if(t.type==='current'){
+      pop(r,c,'Течія');
+      var d=DIRS[t.dir];var nr=r+d[0],nc=c+d[1];
+      if(inb(nr,nc)&&!shipAt(nr,nc)&&depth<4){
+        log('Течія зносить корабель на '+cell(nr,nc)+'.');
+        enterTile(s,nr,nc,depth+1);
+      }
+    }else if(depth===0){
+      pop(r,c,'Чисто');
+    }
+  }
+  function doMove(s,r,c){
+    var P=G.players[s.p];
+    if(s.state==='dock')log(tag(P)+': корабель виходить із доку на '+cell(r,c)+'.');
+    else log(tag(P)+': корабель іде '+cell(s.r,s.c)+' \u2192 '+cell(r,c)+'.');
+    enterTile(s,r,c,0);
+  }
+  function pushDiscard(c){if(!CARDS[c].prem)G.discard.push(c)}
+  function removeCard(P,type){
+    var i=P.hand.indexOf(type);if(i>=0){P.hand.splice(i,1);pushDiscard(type)}
+  }
+  function playBeacon(P,t,free){
+    if(!free)removeCard(P,'beacon');
+    t.known[P.id]=true;pulse(t);
+    log(tag(P)+': '+(free?'підзорна труба':'«Маяк»')+' дивиться на плитку '+cell(t.r,t.c)+'.');
+  }
+  function playStorm(P,a,b){
+    removeCard(P,'storm');
+    var ar=a.r,ac=a.c;
+    G.board[a.r][a.c]=b;G.board[b.r][b.c]=a;
+    a.r=b.r;a.c=b.c;b.r=ar;b.c=ac;
+    pulse(a);pulse(b);
+    log(tag(P)+': «Шторм» міняє місцями плитки '+cell(a.r,a.c)+' і '+cell(b.r,b.c)+'.');
+  }
+  function pushInfo(s){
+    var q=G.players[s.p];var v=backVec(q.side);var nr=s.r+v[0],nc=s.c+v[1];
+    if(!inb(nr,nc))return q.coins>0?{off:true}:null;
+    if((nr===2&&nc===2)||shipAt(nr,nc))return null;
+    return {nr:nr,nc:nc};
+  }
+  function pirateTargets(P){
+    var a=[];
+    G.players.forEach(function(q){
+      if(q===P||q.out)return;
+      q.ships.forEach(function(s){if(s.state==='board'&&pushInfo(s))a.push(s)});
+    });
+    return a;
+  }
+  function boardTargets(P){
+    var a=[];
+    G.players.forEach(function(q){
+      if(q===P||q.out||q.coins<1)return;
+      q.ships.forEach(function(s){if(s.state==='board'||s.state==='dock')a.push(s)});
+    });
+    return a;
+  }
+  function playPirate(P,s){
+    removeCard(P,'pirate');
+    var q=G.players[s.p];var info=pushInfo(s);
+    if(!info){log(tag(P)+': «Пірати» не знайшли здобичі.');return}
+    if(info.off){q.coins--;log(tag(P)+': «Пірати» забирають монету в '+tag(q)+'.');pop(s.r,s.c,'\u22121 монета','bad');return}
+    log(tag(P)+': «Пірати» відсувають корабель '+tag(q)+' на '+cell(info.nr,info.nc)+'.');
+    enterTile(s,info.nr,info.nc,0);
+  }
+  function playBoard(P,s){
+    removeCard(P,'board');
+    var q=G.players[s.p];
+    if(q.coins>0){q.coins--;P.coins++;log(tag(P)+': «Абордаж», '+tag(q)+' втрачає монету.')}
+    else log(tag(P)+': «Абордаж» не приніс здобичі.');
+  }
+  function playSail(P){
+    removeCard(P,'sail');G.actions+=2;
+    log(tag(P)+' грає «Вітрило»: ще одна дія.');
+  }
+  function playRescue(P){
+    removeCard(P,'rescue');
+    var s=P.ships.filter(function(x){return x.state==='sunk'})[0];
+    if(s){s.state='dock';log(tag(P)+': «Рятівне коло» повертає потонулий корабель у док.')}
+  }
+  function enemyShips(P){var a=[];G.players.forEach(function(q){if(q===P||q.out)return;q.ships.forEach(function(x){if(x.state==='board')a.push(x)})});return a}
+  function teleOk(t){return t.open&&t.type!=='harbor'&&t.type!=='reef'&&t.type!=='whirl'&&!shipAt(t.r,t.c)}
+  function fogOk(t){return t.open&&t.type!=='harbor'&&!t.taken&&!shipAt(t.r,t.c)}
+  function playMap(P){removeCard(P,'map');P.coins+=2;log(tag(P)+': «Карта скарбів» приносить 2 монети.')}
+  function playCompass(P,s){
+    removeCard(P,'compass');
+    neighbors(s.r,s.c).forEach(function(rc){var t=G.board[rc[0]][rc[1]];if(!t.open&&t.type!=='harbor'){t.known[P.id]=true;pulse(t)}});
+    log(tag(P)+': «Компас» розкриває плитки навколо '+cell(s.r,s.c)+'.');
+  }
+  function playAnchor(P,s){
+    removeCard(P,'anchor');s.anch=true;var q=G.players[s.p];
+    log(tag(P)+': «Якір» тримає корабель '+tag(q)+' на '+cell(s.r,s.c)+'.');pop(s.r,s.c,'Якір','bad');
+  }
+  function playKraken(P,s){
+    removeCard(P,'kraken');var q=G.players[s.p];
+    if(q.shield){q.shield=false;log(tag(P)+': «Кракен» нападає на '+tag(q)+', але щит рятує корабель.');pop(s.r,s.c,'Щит!','good')}
+    else{s.state='sunk';log(tag(P)+': «Кракен» топить корабель '+tag(q)+' на '+cell(s.r,s.c)+'.');pop(s.r,s.c,'Кракен!','bad')}
+  }
+  function playFog(P,t){
+    removeCard(P,'fog');t.open=false;
+    G.revealed[t.type]=Math.max(0,G.revealed[t.type]-1);
+    t.known=t.known.map(function(){return false});pulse(t);
+    log(tag(P)+': «Густий туман» ховає плитку '+cell(t.r,t.c)+'.');
+  }
+  function playTele(P,s,t){
+    removeCard(P,'tele');
+    log(tag(P)+': «Телепорт» переносить корабель на '+cell(t.r,t.c)+'.');
+    enterTile(s,t.r,t.c,0);
+  }
+  function drawCard(P){
+    if(P.extra&&P.extra.length&&Math.random()<.35){var xc=P.extra.pop();P.hand.push(xc);return xc}
+    if(!G.deck.length){G.deck=shuffle(G.discard);G.discard=[]}
+    if(!G.deck.length)return null;
+    var c=G.deck.pop();P.hand.push(c);return c;
+  }
+  function updateOut(){
+    G.players.forEach(function(p){
+      var alive=p.ships.filter(function(s){return s.state==='dock'||s.state==='board'}).length;
+      var was=p.out;
+      p.out=(p.delivered+alive<2)&&p.delivered<2;
+      if(p.out&&!was)log(tag(p)+' вибуває: флоту не вистачає для двох доставок.');
+    });
+  }
+  function afterEffects(){
+    updateOut();
+    var win=null;
+    G.players.forEach(function(p){if(p.delivered>=2&&!win)win=p});
+    if(win){endGame([win],'Два кораблі доставлені в Гавань.');return true}
+    var alive=G.players.filter(function(p){return !p.out});
+    if(alive.length===1){endGame([alive[0]],'Решта капітанів втратили флот.');return true}
+    if(!alive.length){
+      var mx=Math.max.apply(null,G.players.map(function(p){return p.coins}));
+      endGame(G.players.filter(function(p){return p.coins===mx}),'Флоти втрачено, перемагає найбагатший капітан.');return true;
+    }
+    render();commit();return false;
+  }
+  function endGame(winners,reason){
+    G.over=true;G.mode=null;
+    G.result={winners:winners.map(function(p){return p.id}),text:reason,rows:G.players.map(function(p){return {id:p.id,delivered:p.delivered,coins:p.coins}})};
+    render();commit();
+  }
+  function showEnd(){
+    var R=G.result;if(!R)return;
+    var w=R.winners;
+    var title=w.length>1?'Нічия':(w[0]===ME?'Ви перемогли':pname(G.players[w[0]])+' перемагає');
+    $('#endTitle').textContent=title;
+    $('#endText').textContent=R.text;
+    $('#endRes').innerHTML=R.rows.map(function(x){
+      var p=G.players[x.id];
+      return '<div><b style="color:'+p.color+'">'+esc(pname(p))+'</b>: доставлено '+x.delivered+' з 2, монет '+x.coins+'</div>';
+    }).join('')+(G.summary&&G.summary.length?'<h3>Нагороди</h3>'+G.summary.map(function(l){return '<div>'+l+'</div>'}).join(''):'');
+    $('#endBox').hidden=false;
+  }
+
+  /* ---------- shop ---------- */
+  function doBuy(P,k){
+    var it=SHOP[k];if(!it||P.coins<it.cost)return false;
+    if(k==='shield'&&P.shield)return false;
+    if(k==='gold'&&P.gold)return false;
+    if(k==='card'&&!G.deck.length&&!G.discard.length)return false;
+    P.coins-=it.cost;
+    if(k==='card'){drawCard(P);log(tag(P)+' купує карту.')}
+    else if(k==='wind'){G.actions+=2;log(tag(P)+' купує попутний вітер: ще 2 дії.')}
+    else if(k==='shield'){P.shield=true;log(tag(P)+' купує щит.')}
+    else if(k==='gold'){P.gold=true;log(tag(P)+' піднімає золоті вітрила.')}
+    else if(k==='salute'){pushEv({k:'fx'});log(tag(P)+' запускає салют.')}
+    return true;
+  }
+  function canShop(){
+    return !!(G&&!G.over&&!G.busy&&ME>=0&&cur().id===ME&&G.actions>0&&!G.mode);
+  }
+  function shopOk(k){
+    if(!canShop())return false;
+    var P=G.players[ME],it=SHOP[k];
+    if(P.coins<it.cost)return false;
+    if(k==='shield'&&P.shield)return false;
+    if(k==='gold'&&P.gold)return false;
+    if(k==='card'&&!G.deck.length&&!G.discard.length)return false;
+    if(k==='scope'&&!G.tiles.some(function(t){return !t.open&&t.type!=='harbor'&&!t.known[ME]}))return false;
+    return true;
+  }
+  function onBuy(k){
+    if(!shopOk(k))return;
+    if(k==='scope'){G.mode={kind:'beacon',free:true};render();return}
+    if(doBuy(G.players[ME],k)){render();commit()}
+  }
+
+  /* ---------- turns ---------- */
+  function startTurn(){
+    var P=cur();G.actions=2;G.mode=null;G.busy=false;P.beaconUsed=false;
+    render();commit();
+    maybeStartAI();
+  }
+  function maybeStartAI(){
+    if(G&&!G.over&&cur().ai&&(!NET||NET.isHost)&&!G.aiBusy)aiTurn(G.id);
+  }
+  function nextTurn(){
+    if(G.over)return;
+    var guard=0;
+    do{G.turn=(G.turn+1)%G.n;guard++}while(cur().out&&guard<8);
+    startTurn();
+  }
+  function endTurn(){
+    if(G.over)return;
+    var P=cur();G.busy=false;
+    P.ships.forEach(function(sh){sh.anch=false});
+    if(P.out){nextTurn();return}
+    drawCard(P);
+    if(P.hand.length>4){
+      if(P.id===ME&&!P.ai){G.mode={kind:'discard'};render();commit();return}
+      while(P.hand.length>4){pushDiscard(P.hand.splice(rand(P.hand.length),1)[0])}
+    }
+    nextTurn();
+  }
+  function canAct(){
+    return G&&!G.over&&!G.busy&&ME>=0&&cur().id===ME&&G.actions>0&&!(G.mode&&G.mode.kind==='discard');
+  }
+  function humanDone(){
+    G.mode=null;G.actions=Math.max(0,G.actions-1);
+    if(afterEffects())return;
+    var id=G.id;
+    if(cur().out){G.busy=true;setTimeout(function(){if(G.id===id)endTurn()},1000);return}
+    if(G.actions<=0){G.busy=true;setTimeout(function(){if(G.id===id)endTurn()},1000)}
+    render();
+  }
+
+  /* ---------- AI ---------- */
+  function aip(){
+    var e=G.botElo||DIFFELO[G.diff||'medium'];
+    var s=Math.max(0,Math.min(1,(e-800)/1400));
+    return {s:s,noise:.3+13.5*Math.pow(1-s,1.5),risk:.4+.95*s,card:.3+.7*s,shop:s>.15,rnd:s<.6?.22*(1-s/.6):0};
+  }
+  function botExtra(elo){
+    var a=[];
+    [['map',1100],['compass',1400],['anchor',1550],['kraken',1850]].forEach(function(x){if(elo>=x[1]){a.push(x[0]);a.push(x[0])}});
+    return shuffle(a);
+  }
+  function buildExtra(x,botElo){
+    if(x.ai)return botExtra(botElo);
+    var a=[];Object.keys(x.owned||{}).forEach(function(k){if(x.owned[k]&&CARDS[k]&&CARDS[k].prem){a.push(k);a.push(k)}});
+    return shuffle(a);
+  }
+  function probs(P){
+    var down=G.tiles.filter(function(t){return !t.open&&t.type!=='harbor'});
+    var kn=down.filter(function(t){return t.known[P.id]});
+    var U=down.length-kn.length;
+    var out={};
+    TYPES.forEach(function(k){
+      var rem=Math.max(0,TOTAL[k]-G.revealed[k]-kn.filter(function(t){return t.type===k}).length);
+      out[k]=U?rem/U:0;
+    });
+    return out;
+  }
+  function evalEnter(P,s,r,c,pr,A,depth){
+    depth=depth||0;
+    var t=G.board[r][c];
+    if(t.type==='harbor')return 200;
+    var here=dist(r,c);
+    var curD=s.state==='dock'?3:dist(s.r,s.c);
+    var prog=(curD-here)*10;
+    var rk=A.risk*(P.shield?.3:1);
+    var typ=(t.open||t.known[P.id])?t.type:null;
+    if(typ==='reef')return P.shield?-30:-200;
+    if(typ==='whirl')return -25;
+    if(typ==='shoal')return prog-6;
+    if(typ==='port')return prog+3;
+    if(typ==='treasure')return prog+4;
+    if(typ==='clear')return prog;
+    if(typ==='current'){
+      var d=DIRS[t.dir];var nr=r+d[0],nc=c+d[1];
+      if(inb(nr,nc)&&!shipAt(nr,nc)&&depth<3)return evalEnter(P,s,nr,nc,pr,A,depth+1)-0.5;
+      return prog-1;
+    }
+    return prog*(1-pr.reef-pr.whirl)-45*pr.reef*rk-20*pr.whirl*A.risk-5*pr.shoal+3*pr.treasure+2.5*pr.port+0.5*pr.current;
+  }
+  function aiPick(P){
+    var A=aip(),pr=probs(P),cands=[];
+    function use(){return Math.random()<A.card}
+    P.ships.forEach(function(s){
+      if(s.state!=='dock'&&s.state!=='board')return;
+      legalMoves(s).forEach(function(rc){
+        cands.push({score:evalEnter(P,s,rc[0],rc[1],pr,A)+(Math.random()-.5)*2*A.noise,act:{k:'move',s:s,r:rc[0],c:rc[1]}});
+      });
+    });
+    var unk=G.tiles.filter(function(t){return !t.open&&t.type!=='harbor'&&!t.known[P.id]});
+    if(P.hand.indexOf('beacon')>=0&&unk.length&&!P.beaconUsed&&use()){
+      var best=null,bs=-1;
+      P.ships.forEach(function(s){
+        if(s.state!=='board')return;
+        legalMoves(s).forEach(function(rc){
+          var t=G.board[rc[0]][rc[1]];
+          if(!t.open&&!t.known[P.id]&&dist(rc[0],rc[1])<dist(s.r,s.c)){
+            var sc=6-dist(rc[0],rc[1])*0.5;if(sc>bs){bs=sc;best=t}
+          }
+        });
+      });
+      if(!best){
+        var sorted=unk.slice().sort(function(a,b){return dist(a.r,a.c)-dist(b.r,b.c)});
+        best=sorted[0];bs=2.5;
+      }
+      cands.push({score:bs+Math.random(),act:{k:'beacon',t:best}});
+    }
+    if(P.hand.indexOf('pirate')>=0&&use()){
+      G.players.forEach(function(q){
+        if(q===P||q.out)return;
+        q.ships.forEach(function(s){
+          if(s.state!=='board')return;
+          var info=pushInfo(s);if(!info)return;
+          var sc;
+          if(info.off){sc=2+q.coins}
+          else{
+            var bt=G.board[info.nr][info.nc];
+            var typ=(bt.open||bt.known[P.id])?bt.type:null;
+            sc=(4-dist(s.r,s.c))*3+(typ==='reef'||typ==='whirl'?25:0);
+            if(dist(s.r,s.c)>=3)sc-=3;
+          }
+          cands.push({score:sc+Math.random(),act:{k:'pirate',s:s}});
+        });
+      });
+    }
+    if(P.hand.indexOf('storm')>=0&&use()){
+      var known=G.tiles.filter(function(t){return !t.open&&t.known[P.id]&&(t.type==='reef'||t.type==='whirl')});
+      if(known.length){
+        var found=null;
+        G.players.forEach(function(q){
+          if(q===P||q.out)return;
+          q.ships.forEach(function(s){
+            if(s.state!=='board')return;
+            Object.keys(DIRS).forEach(function(k){
+              var d=DIRS[k];var r=s.r+d[0],c=s.c+d[1];
+              if(!inb(r,c))return;
+              var t=G.board[r][c];
+              if(t.type==='harbor'||t.open||t.known[q.id]||known.indexOf(t)>=0)return;
+              if(dist(r,c)<dist(s.r,s.c)){found={a:known[0],b:t,sc:7-dist(r,c)}}
+            });
+          });
+        });
+        if(found)cands.push({score:found.sc+Math.random(),act:{k:'storm',a:found.a,b:found.b}});
+      }
+    }
+    if(P.hand.indexOf('sail')>=0&&use()){
+      cands.push({score:(aip().s>.6?11:7)+Math.random(),act:{k:'sail'}});
+    }
+    if(P.hand.indexOf('rescue')>=0&&use()&&P.ships.some(function(x){return x.state==='sunk'})){
+      cands.push({score:(aip().s>.6?12:(aip().s>.3?9:3))+Math.random(),act:{k:'rescue'}});
+    }
+    if(P.hand.indexOf('board')>=0&&use()){
+      boardTargets(P).forEach(function(s){
+        var q=G.players[s.p];
+        cands.push({score:2+q.coins*1.5+Math.random(),act:{k:'board',s:s}});
+      });
+    }
+    if(P.hand.indexOf('map')>=0&&use())cands.push({score:4+Math.random(),act:{k:'map'}});
+    if(P.hand.indexOf('compass')>=0&&use()){
+      var cs=P.ships.filter(function(x){return x.state==='board'&&neighbors(x.r,x.c).some(function(rc){var t=G.board[rc[0]][rc[1]];return !t.open&&!t.known[P.id]&&t.type!=='harbor'})});
+      if(cs.length){cs.sort(function(a,b){return dist(a.r,a.c)-dist(b.r,b.c)});cands.push({score:6+Math.random(),act:{k:'compass',s:cs[0]}})}
+    }
+    if(P.hand.indexOf('anchor')>=0&&use()){
+      enemyShips(P).forEach(function(x){if(!x.anch)cands.push({score:(5-dist(x.r,x.c))*3+3+Math.random(),act:{k:'anchor',s:x}})});
+    }
+    if(P.hand.indexOf('kraken')>=0&&use()){
+      enemyShips(P).forEach(function(x){cands.push({score:(5-dist(x.r,x.c))*3+8+Math.random(),act:{k:'kraken',s:x}})});
+    }
+    if(!cands.length)return null;
+    if(A.rnd&&Math.random()<A.rnd)return cands[rand(cands.length)].act;
+    cands.sort(function(a,b){return b.score-a.score});
+    return cands[0].act;
+  }
+  function aiApply(P,a){
+    if(a.k==='move')doMove(a.s,a.r,a.c);
+    else if(a.k==='beacon'){P.beaconUsed=true;playBeacon(P,a.t)}
+    else if(a.k==='pirate')playPirate(P,a.s);
+    else if(a.k==='storm')playStorm(P,a.a,a.b);
+    else if(a.k==='sail')playSail(P);
+    else if(a.k==='rescue')playRescue(P);
+    else if(a.k==='board')playBoard(P,a.s);
+    else if(a.k==='map')playMap(P);
+    else if(a.k==='compass')playCompass(P,a.s);
+    else if(a.k==='anchor')playAnchor(P,a.s);
+    else if(a.k==='kraken')playKraken(P,a.s);
+  }
+  function aiShop(P){
+    var A=aip();if(!A.shop)return false;
+    var did=false;
+    if(!P.shield&&P.coins>=3&&A.s>.55){did=doBuy(P,'shield')||did}
+    if(P.coins>=1&&P.hand.length<3){did=doBuy(P,'card')||did}
+    if(A.s>.8&&P.coins>=4&&!P.gold){did=doBuy(P,'gold')||did}
+    return did;
+  }
+  async function aiTurn(id){
+    if(!G||G.id!==id||G.aiBusy)return;
+    G.aiBusy=true;
+    var g=G,released=false;
+    try{
+      var P=cur();
+      await sleep(900);
+      if(aiShop(P)){render();commit();await sleep(700)}
+      for(var k=0;k<8;k++){
+        if(G!==g||G.over||!cur().ai||cur()!==P)return;
+        if(G.actions<=0)break;
+        var a=aiPick(P);
+        if(!a)break;
+        aiApply(P,a);G.actions=Math.max(0,G.actions-1);
+        if(afterEffects())return;
+        if(P.out)break;
+        await sleep(1100);
+      }
+      if(G!==g||G.over||cur()!==P)return;
+      released=true;g.aiBusy=false;
+      endTurn();
+    }finally{
+      if(!released)g.aiBusy=false;
+    }
+  }
+
+  /* ---------- human input ---------- */
+  function isShipTarget(m,s){return !!(m&&m.targets&&SHIPK.indexOf(m.kind)>=0&&m.targets.indexOf(s)>=0)}
+  function isTileTarget(t){
+    var m=G.mode;if(!m||G.over||ME<0||cur().id!==ME)return false;
+    if(m.kind==='move')return m.targets.some(function(rc){return rc[0]===t.r&&rc[1]===t.c});
+    if(m.kind==='beacon')return !t.open&&!t.known[ME]&&t.type!=='harbor';
+    if(m.kind==='storm')return !t.open&&t.type!=='harbor'&&t!==m.first;
+    if(m.kind==='tele')return !!m.sel&&teleOk(t);
+    if(m.kind==='fog')return fogOk(t);
+    return false;
+  }
+  function onShip(s){
+    var m=G.mode;
+    if(m&&m.kind==='tele'&&m.sel)return;
+    if(m&&m.targets&&SHIPK.indexOf(m.kind)>=0){
+      if(m.targets.indexOf(s)>=0&&canAct()){
+        var Pc=cur();
+        if(m.kind==='tele'){m.sel=s;m.targets=null;render();return}
+        if(m.kind==='pirate')playPirate(Pc,s);
+        else if(m.kind==='board')playBoard(Pc,s);
+        else if(m.kind==='compass')playCompass(Pc,s);
+        else if(m.kind==='anchor')playAnchor(Pc,s);
+        else playKraken(Pc,s);
+        humanDone();
+      }
+      return;
+    }
+    if(!canAct()||s.p!==ME||(s.state!=='dock'&&s.state!=='board'))return;
+    if(s.anch){flash('Цей корабель утримує якір.');return}
+    if(m&&m.kind==='move'&&m.ship===s){G.mode=null;render();return}
+    G.mode={kind:'move',ship:s,targets:legalMoves(s)};
+    if(!G.mode.targets.length){G.mode=null;flash('Цьому кораблю нікуди йти.')}
+    render();
+  }
+  function onTile(t){
+    var m=G.mode;if(!m||!canAct())return;
+    if(m.kind==='move'){
+      if(m.targets.some(function(rc){return rc[0]===t.r&&rc[1]===t.c})){doMove(m.ship,t.r,t.c);humanDone()}
+    }else if(m.kind==='beacon'){
+      if(!isTileTarget(t))return;
+      if(m.free){
+        var Pm=cur();
+        if(Pm.coins<SHOP.scope.cost){G.mode=null;render();return}
+        Pm.coins-=SHOP.scope.cost;
+        playBeacon(Pm,t,true);G.mode=null;afterEffects();
+      }else{playBeacon(cur(),t);humanDone()}
+    }else if(m.kind==='tele'){
+      if(m.sel&&teleOk(t)){playTele(cur(),m.sel,t);humanDone()}
+    }else if(m.kind==='fog'){
+      if(fogOk(t)){playFog(cur(),t);humanDone()}
+    }else if(m.kind==='storm'){
+      if(t.open||t.type==='harbor')return;
+      if(!m.first){m.first=t;render()}
+      else if(t!==m.first){playStorm(cur(),m.first,t);humanDone()}
+    }
+  }
+  function onCard(i){
+    if(!G||G.over||ME<0)return;
+    var P=G.players[ME];
+    if(G.mode&&G.mode.kind==='discard'){
+      var c=P.hand.splice(i,1)[0];pushDiscard(c);G.mode=null;
+      log(tag(P)+' скидає «'+CARDS[c].n+'».');nextTurn();return;
+    }
+    if(!canAct())return;
+    var type=P.hand[i];
+    if(G.mode&&G.mode.card===i){G.mode=null;render();return}
+    if(type==='beacon'){
+      if(!G.tiles.some(function(t){return !t.open&&t.type!=='harbor'&&!t.known[ME]})){flash('Ви вже знаєте всі закриті плитки.');return}
+      G.mode={kind:'beacon',card:i};
+    }else if(type==='storm'){
+      var cnt=G.tiles.filter(function(t){return !t.open&&t.type!=='harbor'}).length;
+      if(cnt<2){flash('Закритих плиток менше двох.');return}
+      G.mode={kind:'storm',card:i,first:null};
+    }else if(type==='pirate'){
+      var tg=pirateTargets(P);
+      if(!tg.length){flash('Зараз Піратам нікого відсувати.');return}
+      G.mode={kind:'pirate',card:i,targets:tg};
+    }else if(type==='board'){
+      var tb=boardTargets(P);
+      if(!tb.length){flash('Ні в кого із суперників немає монет.');return}
+      G.mode={kind:'board',card:i,targets:tb};
+    }else if(type==='sail'){
+      playSail(P);humanDone();return;
+    }else if(type==='rescue'){
+      if(!P.ships.some(function(x){return x.state==='sunk'})){flash('У вас немає потонулих кораблів.');return}
+      playRescue(P);humanDone();return;
+    }else if(type==='map'){
+      playMap(P);humanDone();return;
+    }else if(type==='compass'){
+      var cs2=P.ships.filter(function(x){return x.state==='board'});
+      if(!cs2.length){flash('У вас немає кораблів на мапі.');return}
+      G.mode={kind:'compass',card:i,targets:cs2};
+    }else if(type==='anchor'||type==='kraken'){
+      var te=enemyShips(P).filter(function(x){return type==='kraken'||!x.anch});
+      if(!te.length){flash('На мапі немає чужих кораблів.');return}
+      G.mode={kind:type,card:i,targets:te};
+    }else if(type==='tele'){
+      var tl=P.ships.filter(function(x){return x.state==='board'});
+      if(!tl.length){flash('У вас немає кораблів на мапі.');return}
+      if(!G.tiles.some(teleOk)){flash('Немає вільної відкритої плитки.');return}
+      G.mode={kind:'tele',card:i,targets:tl,sel:null};
+    }else if(type==='fog'){
+      if(!G.tiles.some(fogOk)){flash('Немає відкритих плиток, які можна сховати.');return}
+      G.mode={kind:'fog',card:i};
+    }
+    render();
+  }
+
+  /* ---------- render ---------- */
+  function statusText(){
+    if(G.over){
+      var R=G.result;
+      if(R){var w=R.winners;return (w.length>1?'Нічия':(w[0]===ME?'Ви перемогли':esc(pname(G.players[w[0]]))+' перемагає'))+'. '+esc(R.text)}
+      return 'Гру завершено.';
+    }
+    var P=cur();
+    if(P.id!==ME)return 'Ходить '+esc(pname(P))+'\u2026';
+    var m=G.mode;
+    if(m){
+      if(m.kind==='move')return m.ship.state==='dock'?'Оберіть плитку на вашому краю мапи, куди зайде корабель.':'Оберіть сусідню плитку.';
+      if(m.kind==='beacon')return (m.free?'Підзорна труба':'Маяк')+': оберіть закриту плитку, під яку заглянете.';
+      if(m.kind==='storm')return m.first?'Шторм: оберіть другу закриту плитку для обміну.':'Шторм: оберіть першу закриту плитку.';
+      if(m.kind==='pirate')return 'Пірати: оберіть чужий корабель, який відсунете назад.';
+      if(m.kind==='board')return 'Абордаж: оберіть корабель суперника, в якого заберете монету.';
+      if(m.kind==='compass')return 'Компас: оберіть свій корабель на мапі.';
+      if(m.kind==='anchor')return 'Якір: оберіть чужий корабель, який застопорите.';
+      if(m.kind==='kraken')return 'Кракен: оберіть чужий корабель, який потопите.';
+      if(m.kind==='tele')return m.sel?'Телепорт: оберіть відкриту плитку.':'Телепорт: оберіть свій корабель.';
+      if(m.kind==='fog')return 'Густий туман: оберіть відкриту плитку, яку сховаєте.';
+      if(m.kind==='discard')return 'У руці понад чотири карти. Натисніть на карту, яку скинете.';
+    }
+    if(G.actions<=0)return 'Хід завершується\u2026';
+    return 'Ваш хід. Натисніть на свій корабель, зіграйте карту або зазирніть у лавку.';
+  }
+  function render(){
+    if(!G)return;
+    playEvents();
+    var m=G.mode,P=cur(),myTurn=P.id===ME&&!G.over;
+    G.tiles.forEach(function(t){
+      var el=t.el;
+      el.style.setProperty('--x',t.c+1);el.style.setProperty('--y',t.r+1);
+      el.classList.toggle('open',t.open);el.classList.toggle('taken',!!t.taken);
+      var tg=isTileTarget(t);
+      el.classList.toggle('target',tg);
+      var bad=(t.open||(ME>=0&&t.known[ME]))&&(t.type==='reef'||t.type==='whirl');
+      el.classList.toggle('danger',!!(tg&&m&&m.kind==='move'&&bad));
+      el.classList.toggle('chosen',!!(m&&m.kind==='storm'&&m.first===t));
+      el.tabIndex=tg?0:-1;
+      el.querySelector('.peek').hidden=!(ME>=0&&!t.open&&t.known[ME]&&t.type!=='harbor');
+      el.setAttribute('aria-label',cell(t.r,t.c)+(t.open?', '+LABEL[t.taken?'clear':t.type]:', закрита'));
+    });
+    G.players.forEach(function(p,pi){
+      p.ships.forEach(function(s){
+        var x,y;
+        if(s.state==='dock'){var xy=dockXY(p.side,s.i);x=xy[0];y=xy[1]}else{x=s.c+1;y=s.r+1}
+        var el=s.el;
+        el.style.setProperty('--x',x);el.style.setProperty('--y',y);
+        el.classList.toggle('sunk',s.state==='sunk');
+        el.classList.toggle('home',s.state==='home');
+        el.classList.toggle('gold',!!p.gold);
+        el.classList.toggle('sel',!!(m&&((m.kind==='move'&&m.ship===s)||(m.kind==='tele'&&m.sel===s))));
+        el.classList.toggle('anch',!!s.anch);
+        var tgt=isShipTarget(m,s);
+        el.classList.toggle('target',tgt);
+        var mine=myTurn&&G.actions>0&&!G.busy&&p.id===ME&&(s.state==='dock'||s.state==='board')&&!(m&&m.kind==='discard');
+        el.classList.toggle('mine',!!mine);
+        el.tabIndex=(mine||tgt)?0:-1;
+        el.setAttribute('aria-label','Корабель: '+pname(p));
+      });
+      p.dockEl.classList.toggle('on',pi===G.turn&&!G.over);
+      p.dockEl.querySelector('.lbl').textContent=sname(p);
+    });
+    $('#msg').innerHTML=statusText()+'<span id="note"></span>';
+    $('#dot').style.color=P.color;$('#dot').style.background=P.color;
+    $('#pips').innerHTML='<span>дії</span>'+[0,1,2,3,4].filter(function(i){return i<2||i<G.actions}).map(function(i){
+      var on=i<G.actions&&!G.over;
+      return '<i style="border-color:'+P.color+';'+(on?'background:'+P.color:'')+'"></i>';
+    }).join('');
+    $('#cancel').hidden=!(m&&m.kind!=='discard'&&myTurn);
+    $('#endt').hidden=!(myTurn&&!G.busy&&G.actions>0&&!(m&&m.kind==='discard'));
+    $('#hostai').hidden=!(NET&&NET.isHost&&!G.over&&P.id!==ME&&!P.ai);
+    $('#handPanel').hidden=ME<0;
+    $('#shopPanel').hidden=ME<0;
+    renderSide();
+    if(G.over&&G.result&&!G.settled){G.settled=true;settle()}
+    if(G.over&&!G.endShown){G.endShown=true;var g=G;setTimeout(function(){if(G===g&&G.over)showEnd()},1100)}
+  }
+  function renderSide(){
+    $('#players').innerHTML=G.players.map(function(p,i){
+      var ships=p.ships.map(function(s){return '<svg class="mini '+(s.state==='sunk'?'x':'')+' '+(s.state==='home'?'ok':'')+'" viewBox="0 0 40 40"><use href="#i-ship"/></svg>'}).join('');
+      var st=p.out?'вибув':(G.turn===i&&!G.over?'ходить':'');
+      var me=(NET&&p.id===ME)?' (ви)':'';
+      return '<li class="pl '+(G.turn===i&&!G.over?'on':'')+' '+(p.out?'out':'')+'" style="--pc:'+p.color+'">'
+        +'<svg class="pico" viewBox="0 0 40 40"><use href="#i-ship"/></svg>'
+        +'<div class="pn"><b>'+esc(pname(p))+me+'</b><span>'+st+'</span></div>'
+        +'<div class="pm">'+ships+'</div>'
+        +'<div class="pv"><span>Гавань <b>'+p.delivered+'/2</b></span><span>Монети <b>'+p.coins+'</b></span><span>Карти <b>'+p.hand.length+'</b></span>'+(p.shield?'<span><b>Щит</b></span>':'')+'</div></li>';
+    }).join('');
+    var m=G.mode,discard=m&&m.kind==='discard';
+    var me2=ME>=0?G.players[ME]:null;
+    $('#hand').innerHTML=!me2?'':(me2.hand.length?me2.hand.map(function(c,i){
+      var d=CARDS[c];
+      var dis=!(discard||canAct());
+      return '<button type="button" class="card '+(discard?'drop':'')+'" data-i="'+i+'" style="--cc:'+d.cc+'" aria-pressed="'+(m&&m.card===i?'true':'false')+'" '+(dis?'disabled':'')+'>'
+        +'<svg viewBox="0 0 64 64"><use href="#'+d.i+'"/></svg><div class="n">'+d.n+'</div><div class="d">'+d.d+'</div></button>';
+    }).join(''):'<p class="empty">Карт немає. Одну ви отримаєте наприкінці ходу.</p>');
+    $('#coins').textContent=me2?('Монет: '+me2.coins):'';
+    $('#shop').innerHTML=Object.keys(SHOP).map(function(k){
+      var it=SHOP[k];
+      var own=(k==='shield'&&me2&&me2.shield)||(k==='gold'&&me2&&me2.gold);
+      return '<button type="button" class="si" data-buy="'+k+'" '+(shopOk(k)?'':'disabled')+'>'
+        +'<svg viewBox="0 0 64 64"><use href="#'+it.i+'"/></svg>'
+        +'<b>'+it.n+'</b><span class="pr">'+(own?'є':it.cost)+'</span><small>'+it.d+'</small></button>';
+    }).join('');
+    var down=G.tiles.filter(function(t){return !t.open&&t.type!=='harbor'}).length;
+    $('#lots').innerHTML=TYPES.map(function(t){
+      return '<li><svg class="ic c-'+t+'"><use href="#i-'+t+'"/></svg><b>'+(TOTAL[t]-G.revealed[t])+'</b><span>'+LABEL[t]+'</span></li>';
+    }).join('');
+    var kl=G.kind==='ranked'?('Рейтинговий бій, суперник '+G.botElo+' ELO'):(G.kind==='online'?'Онлайн-партія':'Складність: '+DIFFL[G.diff||'medium']);
+    $('#lotsHint').textContent='Закрито плиток: '+down+'. У колоді: '+G.deck.length+' карт. '+kl+'.';
+    $('#log').innerHTML=G.log.slice(0,9).map(function(l){return '<li>'+fmt(l)+'</li>'}).join('');
+  }
+
+  /* ---------- online ---------- */
+  function seatVal(d,i){return d['seat'+i]||''}
+  function netReady(){
+    if(NETREADY!==undefined)return Promise.resolve(NETREADY);
+    return (async function(){
+      try{
+        if(window.claude&&window.claude.use){
+          DBH=await window.claude.use('db');
+          URH=await window.claude.use('user');
+          MYUID=URH?await URH.id():null;
+          if(URH){var cw=await URH.can('data.write');CANWRITE=cw!==false}
+        }
+      }catch(e){DBH=null}
+      NETREADY=!!(DBH&&MYUID);
+      return NETREADY;
+    })();
+  }
+  async function refreshNames(){
+    if(!URH)return;
+    var ids={};
+    if(G)G.players.forEach(function(p){if(p.uid)ids[p.uid]=1});
+    if(NET&&NET.room){ids[NET.room.host]=1;for(var i=0;i<4;i++){var u=seatVal(NET.room,i);if(u&&u!=='ai')ids[u]=1}}
+    OL.docs.forEach(function(d){if(d.host)ids[d.host]=1});
+    if(MYUID)ids[MYUID]=1;
+    var list=Object.keys(ids);if(!list.length)return;
+    var ps=await URH.profiles(list);
+    var changed=false;
+    list.forEach(function(id){var nm=ps[id]&&ps[id].name;if(nm&&PN[id]!==nm){PN[id]=nm;changed=true}});
+    if(changed){if(G)render();renderOnline()}
+  }
+  function openOnline(){
+    OL.open=true;OL.msg='';$('#onlineBox').hidden=false;renderOnline();
+    netReady().then(function(ok){
+      if(ok&&!OL.unsub)subscribeLobby();
+      renderOnline();
+    });
+  }
+  function subscribeLobby(){
+    var tm=setTimeout(function(){OL.slow=true;renderOnline()},10000);
+    OL.unsub=DBH.collection('games').orderBy('t','desc').limit(30).onSnapshot(function(snap){
+      clearTimeout(tm);OL.slow=false;OL.err='';
+      OL.docs=snap.docs.map(function(d){var x={};var o=d.data()||{};Object.keys(o).forEach(function(k){if(k!=='s')x[k]=o[k]});x._id=d.id;return x});
+      renderOnline();refreshNames();
+    },function(e){clearTimeout(tm);OL.err=(e&&e.message)||'помилка з\u2019єднання';OL.unsub=null;renderOnline()});
+  }
+  function closeOnline(){
+    OL.open=false;$('#onlineBox').hidden=true;
+    if(OL.unsub&&!(NET&&NET.room&&NET.room.status==='lobby')){OL.unsub();OL.unsub=null}
+  }
+  function renderOnline(){
+    if(!OL.open)return;
+    var b=$('#onBody');
+    if(NETREADY===undefined){b.innerHTML='<p class="empty">Підключаємось\u2026</p>';return}
+    if(!NETREADY){
+      b.innerHTML='<p class="notice">Онлайн-режим працює лише на сторінці гри в Claude, коли ви увійшли у свій обліковий запис. У самостійній копії сайту доступна гра проти комп\u2019ютера. Друзям дайте доступ через кнопку «Поділитися».</p>';
+      return;
+    }
+    var d=NET&&NET.room;
+    if(d&&d.status==='lobby'){
+      var rows='';
+      for(var i=0;i<d.n;i++){
+        var u=seatVal(d,i);
+        var nm=u?esc(PN[u]||'Гравець')+(u===MYUID?' (ви)':'')+(u===d.host?', господар':''):'<span class="free">Вільно</span>';
+        rows+='<div class="seat"><i style="background:'+COLORS[i]+'"></i><span>'+nm+'</span></div>';
+      }
+      var taken=0;for(i=0;i<d.n;i++)if(seatVal(d,i))taken++;
+      var html='<h3>Кімната: '+esc(PN[d.host]||'Гравець')+'</h3>'+rows
+        +'<p class="hint">Зайнято місць: '+taken+' з '+d.n+'. Складність комп\u2019ютерних капітанів: '+DIFFL[d.diff||'medium']+'. Друзі відкривають цю сторінку, тиснуть «Онлайн» і заходять у вашу кімнату.</p>';
+      if(NET.isHost){
+        html+='<div class="row"><button class="btn primary" type="button" data-act="start">Почати гру</button><button class="btn" type="button" data-act="leave">Закрити кімнату</button></div>'
+          +'<p class="hint">Вільні місця посядуть комп\u2019ютерні капітани.</p>';
+      }else{
+        html+='<p class="hint">Чекаємо, поки господар почне гру.</p><div class="row"><button class="btn" type="button" data-act="leave">Вийти з кімнати</button></div>';
+      }
+      if(OL.msg)html+='<p class="err">'+esc(OL.msg)+'</p>';
+      b.innerHTML=html;return;
+    }
+    var now=Date.now(),mine=[],open=[];
+    OL.docs.forEach(function(x){
+      var idx=-1,free=false;
+      for(var i2=0;i2<x.n;i2++){var u2=seatVal(x,i2);if(u2===MYUID)idx=i2;if(!u2)free=true}
+      var age=now-(x.t||0);
+      if(x.status==='play'&&idx>=0&&age<864e5)mine.push(x);
+      else if(x.status==='lobby'&&age<108e5){if(idx>=0)mine.push(x);else if(free)open.push(x)}
+    });
+    var h='';
+    if(!CANWRITE)h+='<p class="notice">У вас доступ лише для перегляду, тож грати онлайн ви не зможете. Попросіть власника сторінки дати роль Contributor.</p>';
+    else h+='<p class="notice">Грати разом можуть ті, кому ви дали доступ до сторінки з роллю Contributor або вище (кнопка «Поділитися»). Гості за публічним посиланням грають тільки проти комп\u2019ютера.</p>';
+    h+='<h3>Нова кімната</h3><div class="formrow"><label for="onN">Місць за столом</label><select id="onN"><option value="2">2</option><option value="3">3</option><option value="4" selected>4</option></select>'
+      +'<label for="onD">Складність</label><select id="onD"><option value="easy">Легка</option><option value="medium" selected>Середня</option><option value="hard">Складна</option></select>'
+      +'<button class="btn primary" type="button" data-act="create"'+(CANWRITE?'':' disabled')+'>Створити кімнату</button></div>';
+    if(mine.length){
+      h+='<h3>Ваші партії</h3>';
+      mine.forEach(function(x){
+        h+='<div class="room"><div><b>Кімната: '+esc(PN[x.host]||'Гравець')+'</b><small>'+(x.status==='play'?'триває гра':'очікування гравців')+'</small></div><button class="btn" type="button" data-act="enter" data-gid="'+esc(x._id)+'">'+(x.status==='play'?'Продовжити':'Повернутися')+'</button></div>';
+      });
+    }
+    h+='<h3>Відкриті кімнати</h3>';
+    if(open.length){
+      open.forEach(function(x){
+        var tk=0;for(var i3=0;i3<x.n;i3++)if(seatVal(x,i3))tk++;
+        h+='<div class="room"><div><b>Кімната: '+esc(PN[x.host]||'Гравець')+'</b><small>зайнято '+tk+' з '+x.n+' місць</small></div><button class="btn" type="button" data-act="enter" data-gid="'+esc(x._id)+'"'+(CANWRITE?'':' disabled')+'>Увійти</button></div>';
+      });
+    }else if(OL.slow){h+='<p class="empty">Дані ще не прийшли. Список оновиться, щойно з\u2019явиться з\u2019єднання.</p>'}
+    else h+='<p class="empty">Поки немає відкритих кімнат. Створіть свою й покличте друзів відкрити цю сторінку.</p>';
+    if(OL.err)h+='<p class="err">Помилка: '+esc(OL.err)+'</p>';
+    if(OL.msg)h+='<p class="err">'+esc(OL.msg)+'</p>';
+    b.innerHTML=h;
+  }
+  function enterRoom(gid){
+    if(NET&&NET.unsub)NET.unsub();
+    NET={gid:gid,ref:DBH.doc('games/'+gid),ok:true,isHost:false,room:null,tries:0,pending:Promise.resolve(),unsub:null};
+    var mine=NET;
+    NET.unsub=NET.ref.onSnapshot(function(snap){if(NET===mine)onRoom(snap)},function(e){
+      if(NET===mine){OL.msg='Зв\u2019язок із кімнатою втрачено.';NET=null;ME=0;renderOnline()}
+    });
+  }
+  function onRoom(snap){
+    if(!snap.exists){
+      var was=NET&&NET.room;
+      leaveNet();OL.msg=was?'Кімнату закрито.':'Кімнату не знайдено.';renderOnline();return;
+    }
+    var d=snap.data();
+    NET.room=d;NET.isHost=d.host===MYUID;
+    var idx=-1,free=-1;
+    for(var i=0;i<d.n;i++){var u=seatVal(d,i);if(u===MYUID)idx=i;else if(!u&&free<0)free=i}
+    if(d.status==='lobby'){
+      if(idx<0){
+        if(free<0||NET.tries>=5){leaveNet();OL.msg='Кімната заповнена.';renderOnline();return}
+        NET.tries++;
+        var up={};up['seat'+free]=MYUID;
+        NET.ref.update(up).catch(function(){OL.msg='Не вдалося зайняти місце.';renderOnline()});
+      }
+      if(!OL.open)openOnline();else renderOnline();
+      refreshNames();
+      return;
+    }
+    var S;
+    try{S=JSON.parse(d.s)}catch(e){leaveNet();OL.msg='Не вдалося прочитати партію.';renderOnline();return}
+    var seat=-1;
+    S.players.forEach(function(p){if(p.uid===MYUID)seat=p.id});
+    if(seat<0){leaveNet();OL.msg='Партія вже йде без вас.';renderOnline();return}
+    if(!G||G.gid!==NET.gid){
+      ME=seat;
+      mount(S,NET.gid,d.v);
+      closeOnline();
+    }else if(d.v>G.v){
+      applyRemote(S,d.v);
+    }
+    refreshNames();
+  }
+  function leaveNet(){
+    if(NET){if(NET.unsub)NET.unsub();NET=null}
+    ME=0;
+  }
+  async function createRoom(n,diff){
+    if(!CANWRITE)return;
+    var gid='g'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+    var doc={host:MYUID,n:n,diff:diff,status:'lobby',v:0,t:Date.now(),s:'',seat0:MYUID,seat1:'',seat2:'',seat3:''};
+    try{
+      await DBH.doc('games/'+gid).set(doc);
+      OL.msg='';enterRoom(gid);
+    }catch(e){OL.msg='Не вдалося створити кімнату: '+((e&&e.message)||'помилка');renderOnline()}
+  }
+  async function startRoom(){
+    var d=NET&&NET.room;if(!d||!NET.isHost||d.status!=='lobby')return;
+    var pl=[],ai=0;
+    for(var i=0;i<d.n;i++){
+      var u=seatVal(d,i);
+      if(u){
+        var pr=null;
+        try{var sn=await DBH.doc('profiles/'+u).get();if(sn.exists)pr=sn.data()}catch(er){}
+        pl.push({uid:u,ai:false,name:'',elo:(pr&&pr.elo)||1000,owned:(pr&&pr.owned)||{}});
+      }
+      else pl.push({uid:null,ai:true,name:'Капітан '+AINAMES[ai++]});
+    }
+    if(pl.length<2)return;
+    try{
+      await NET.ref.update({s:JSON.stringify(initState(pl,{diff:d.diff||'medium',kind:'online'})),v:1,status:'play',t:Date.now()});
+    }catch(e){OL.msg='Не вдалося почати гру.';renderOnline()}
+  }
+  async function leaveRoom(){
+    var d=NET&&NET.room,ref=NET&&NET.ref,host=NET&&NET.isHost;
+    leaveNet();
+    try{
+      if(d&&d.status==='lobby'){
+        if(host)await ref.delete();
+        else{var up={};for(var i=0;i<d.n;i++)if(seatVal(d,i)===MYUID)up['seat'+i]='';await ref.update(up)}
+      }
+    }catch(e){}
+    renderOnline();
+  }
+
+  /* ---------- profile, rating, rewards ---------- */
+  function defProf(){return {elo:1000,games:0,wins:0,losses:0,dub:0,owned:{},beaten:{},unl:0}}
+  function mergeProf(d){
+    var p=defProf();
+    if(d&&typeof d==='object'){
+      ['elo','games','wins','losses','dub','unl'].forEach(function(k){if(typeof d[k]==='number')p[k]=d[k]});
+      if(d.owned&&typeof d.owned==='object')p.owned=d.owned;
+      if(d.beaten&&typeof d.beaten==='object')p.beaten=d.beaten;
+    }
+    return p;
+  }
+  function loadLocal(){try{return mergeProf(JSON.parse(localStorage.getItem(PROFKEY)))}catch(e){return defProf()}}
+  function saveProfile(){
+    try{localStorage.setItem(PROFKEY,JSON.stringify(PROF))}catch(e){}
+    if(NETREADY&&CANWRITE&&DBH&&MYUID){
+      var copy=JSON.parse(JSON.stringify(PROF));
+      PROFW=PROFW.then(function(){return DBH.doc('profiles/'+MYUID).set(copy)}).catch(function(){});
+    }
+    renderProf();
+  }
+  async function syncProfile(){
+    var ok=await netReady();
+    if(!ok)return;
+    try{
+      var ref=DBH.doc('profiles/'+MYUID);
+      var snap=await ref.get();
+      if(snap.exists){
+        var d=mergeProf(snap.data());
+        if(d.games>=PROF.games)PROF=d;
+        saveProfile();
+      }else if(CANWRITE){saveProfile()}
+    }catch(e){}
+    renderProf();
+  }
+  function renderProf(){
+    $('#pElo').textContent=PROF.elo;
+    $('#pDub').textContent=PROF.dub;
+    $('#pWins').textContent=PROF.wins+' з '+PROF.games;
+    if(!$('#ladBox').hidden)renderLad();
+  }
+  function winChance(botElo){return Math.round(100/(1+Math.pow(10,(botElo-PROF.elo)/400)))}
+  function botReward(bt){
+    var r=Math.round(10+(bt.elo-800)/40);
+    return PROF.beaten[bt.id]?Math.ceil(r/2):r;
+  }
+  function renderLad(){
+    var b=$('#ladBody');
+    document.querySelectorAll('#ladBox .tab').forEach(function(t){t.setAttribute('aria-pressed',t.dataset.tab===LT?'true':'false')});
+    var h='';
+    if(LT==='lad'){
+      h+='<p class="hint" style="margin-top:0">Ваш рейтинг: <b>'+PROF.elo+'</b>. Переможіть суперника, щоб відкрити сильнішого. Битися можна з будь-яким відкритим.</p>';
+      BOTS.forEach(function(bt,i){
+        var locked=i>PROF.unl,beaten=!!PROF.beaten[bt.id];
+        var info=locked?'Закрито: переможіть попереднього суперника.':'Ваші шанси ≈ '+winChance(bt.elo)+'%. За перемогу '+botReward(bt)+' дубл.'+(beaten?' (повторно)':'');
+        h+='<div class="room'+(locked?' lock':'')+'"><div><b>'+esc(bt.n)+' · '+bt.elo+' ELO'+(beaten?' ✓':'')+'</b><small>'+esc(bt.d)+'</small><small>'+info+'</small></div>'
+          +'<button class="btn'+(locked||beaten?'':' primary')+'" type="button" data-bot="'+bt.id+'"'+(locked?' disabled':'')+'>'+(locked?'Закрито':(beaten?'Реванш':'Битва'))+'</button></div>';
+      });
+    }else{
+      h+='<p class="hint" style="margin-top:0">Ваші дублони: <b style="color:var(--coin)">'+PROF.dub+'</b>. Куплені карти потрапляють у вашу колоду в кожній партії. Дублони дають за перемоги.</p>';
+      PREMS.forEach(function(k){
+        var c=CARDS[k],own=!!PROF.owned[k];
+        h+='<div class="prem" style="--cc:'+c.cc+'"><svg viewBox="0 0 64 64" style="color:'+c.cc+'"><use href="#'+c.i+'"/></svg><b>'+c.n+'</b>'
+          +'<button class="btn'+(own?'':' primary')+'" type="button" data-pbuy="'+k+'"'+((own||PROF.dub<c.price)?' disabled':'')+'>'+(own?'Куплено':c.price+' дубл.')+'</button><small>'+c.d+'</small></div>';
+      });
+    }
+    b.innerHTML=h;
+  }
+  function openLad(tab){LT=tab;$('#ladBox').hidden=false;renderLad()}
+  function buyPrem(k){
+    var c=CARDS[k];
+    if(!c||!c.prem||PROF.owned[k]||PROF.dub<c.price)return;
+    PROF.dub-=c.price;PROF.owned[k]=true;saveProfile();
+  }
+  function settle(){
+    if(ME<0||!G.result)return;
+    var me=G.players[ME];if(!me||me.ai)return;
+    var W=G.result.winners,won=W.indexOf(ME)>=0,tie=won&&W.length>1;
+    var lines=[];
+    var rated=(G.kind==='ranked'||G.kind==='online');
+    if(rated){
+      var K=PROF.games<10?40:32,sum=0,myElo=me.elo||PROF.elo;
+      G.players.forEach(function(q){
+        if(q.id===ME)return;
+        var qw=W.indexOf(q.id)>=0,sc=(won&&!qw)?1:((!won&&qw)?0:.5);
+        var E=1/(1+Math.pow(10,((q.elo||1000)-myElo)/400));
+        sum+=sc-E;
+      });
+      var delta=Math.round(K*sum/Math.max(1,G.n-1));
+      var before=PROF.elo;
+      PROF.elo=Math.max(100,PROF.elo+delta);
+      lines.push('Рейтинг ELO: '+before+' → '+PROF.elo+' ('+(delta>=0?'+':'')+delta+')');
+    }
+    PROF.games++;
+    if(won&&!tie)PROF.wins++;else if(!won)PROF.losses++;
+    var reward=0;
+    if(G.kind==='ranked'){
+      var bi=-1;BOTS.forEach(function(b,i){if(b.id===G.botId)bi=i});
+      var bt=BOTS[bi];
+      if(won&&!tie&&bt){
+        reward=botReward(bt);PROF.beaten[bt.id]=true;
+        if(bi+1<BOTS.length&&PROF.unl<bi+1){PROF.unl=bi+1;lines.push('Відкрито нового суперника: '+esc(BOTS[bi+1].n)+' ('+BOTS[bi+1].elo+' ELO)')}
+      }else reward=tie?3:2;
+    }else if(G.kind==='online'){
+      var hum=0;G.players.forEach(function(q){if(q.id!==ME&&q.uid)hum++});
+      reward=(won&&!tie)?12+8*hum:2;
+    }else{
+      reward=(won&&!tie)?({easy:3,medium:5,hard:8}[G.diff]||5):0;
+    }
+    if(reward>0){PROF.dub+=reward;lines.push('Дублони: +'+reward)}
+    G.summary=lines;
+    saveProfile();
+  }
+
+  /* ---------- wiring ---------- */
+  $('#ladBtn').addEventListener('click',function(){openLad('lad')});
+  $('#cardBtn').addEventListener('click',function(){openLad('shop')});
+  $('#ladClose').addEventListener('click',function(){$('#ladBox').hidden=true});
+  $('#ladBox').addEventListener('click',function(e){
+    var t=e.target.closest('[data-tab]');if(t){LT=t.dataset.tab;renderLad();return}
+    var b=e.target.closest('[data-bot]');if(b&&!b.disabled){startRanked(b.dataset.bot);return}
+    var p=e.target.closest('[data-pbuy]');if(p&&!p.disabled){buyPrem(p.dataset.pbuy)}
+  });
+  stage.addEventListener('click',function(e){
+    if(!G||G.over)return;
+    var se=e.target.closest('.ship');
+    if(se){onShip(G.players[+se.dataset.p].ships[+se.dataset.i]);return}
+    var te=e.target.closest('.tile');
+    if(te){
+      var t=G.tiles.filter(function(x){return String(x.id)===te.dataset.id})[0];
+      if(t)onTile(t);
+    }
+  });
+  stage.addEventListener('keydown',function(e){
+    if(e.key==='Enter'||e.key===' '){
+      var el=e.target.closest('.ship,.tile');
+      if(el&&el.tabIndex>=0){e.preventDefault();el.click()}
+    }
+  });
+  $('#hand').addEventListener('click',function(e){
+    var b=e.target.closest('button[data-i]');if(b)onCard(+b.dataset.i);
+  });
+  $('#shop').addEventListener('click',function(e){
+    var b=e.target.closest('button[data-buy]');if(b&&!b.disabled)onBuy(b.dataset.buy);
+  });
+  $('#cancel').addEventListener('click',function(){if(G&&G.mode&&G.mode.kind!=='discard'){G.mode=null;render()}});
+  $('#endt').addEventListener('click',function(){if(canAct()){G.mode=null;endTurn()}});
+  $('#hostai').addEventListener('click',function(){
+    if(!G||!NET||!NET.isHost||G.over)return;
+    var P=cur();if(P.ai||P.id===ME)return;
+    P.ai=true;P.uid=null;P.name='Капітан '+AINAMES[Math.min(P.id,2)];
+    log(tag(P)+' передає хід комп\u2019ютеру.');
+    render();commit();maybeStartAI();
+  });
+  $('#new').addEventListener('click',newGame);
+  $('#again').addEventListener('click',function(){
+    if(NET){leaveNet();$('#endBox').hidden=true;openOnline()}
+    else newGame();
+  });
+  $('#rules').addEventListener('click',function(){$('#rulesBox').hidden=false});
+  $('#online').addEventListener('click',openOnline);
+  $('#onClose').addEventListener('click',closeOnline);
+  $('#onBody').addEventListener('click',function(e){
+    var b=e.target.closest('button[data-act]');if(!b||b.disabled)return;
+    var a=b.dataset.act;
+    if(a==='create'){var s=$('#onN'),dd=$('#onD');createRoom(s?parseInt(s.value,10):4,dd?dd.value:'medium')}
+    else if(a==='enter'){OL.msg='';enterRoom(b.dataset.gid)}
+    else if(a==='start')startRoom();
+    else if(a==='leave')leaveRoom();
+  });
+  document.addEventListener('click',function(e){
+    var b=e.target.closest('[data-close]');if(b){$('#'+b.dataset.close).hidden=true;return}
+    if(e.target.classList&&e.target.classList.contains('overlay')){
+      if(e.target.id==='onlineBox')closeOnline();else e.target.hidden=true;
+    }
+  });
+  document.addEventListener('keydown',function(e){
+    if(e.key==='Escape'){
+      if(!$('#rulesBox').hidden){$('#rulesBox').hidden=true;return}
+      if(!$('#ladBox').hidden){$('#ladBox').hidden=true;return}
+      if(!$('#onlineBox').hidden){closeOnline();return}
+      if(!$('#endBox').hidden){$('#endBox').hidden=true;return}
+      if(G&&G.mode&&G.mode.kind!=='discard'){G.mode=null;render()}
+    }
+  });
+
+  renderProf();
+  syncProfile();
+  newGame();
+})();
+</script>
+
+</body>
+</html>
