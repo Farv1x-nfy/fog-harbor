@@ -702,6 +702,7 @@ select{background:var(--deep);border:1px solid var(--line);border-radius:6px;pad
     if(t.type==='harbor'||!t.open||shipAt(pr,pc))return;
     var ot=t.taken?'treasure':t.type;
     var c=G.tiles.filter(function(u){return !u.open&&u.type!=='harbor'&&u!==t});
+    var dc=c.filter(function(u){return u.type!==ot});if(dc.length)c=dc;
     G.revealed[ot]=Math.max(0,(G.revealed[ot]||0)-1);
     t.open=false;
     if(c.length){
